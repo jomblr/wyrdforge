@@ -2,7 +2,7 @@
   {
     "id": "parry",
     "name": "Parry",
-    "description": "When a fighter armed with this weapon is the target of a melee attack action, increase its Defense characteristic by 1.",
+    "description": "When the bearer is the target of a melee attack action, add 1 to their Fight characteristic.",
     "effect": {
       "characteristic": "defense",
       "bonus": 1,
@@ -11,69 +11,47 @@
     "cost": 10
   },
   {
-    "id": "mighty-1",
-    "name": "Mighty 1",
-    "description": "When making attack actions with this weapon, increase the relevant combat charactic by 1 (Fight for melee attack actions, and Shoot for ranged attack actions).",
-    "effect": {
-      "characteristic": "fight_shoot",
-      "bonus": 1,
-      "conditional": false
-    },
-    "cost": 15
-  },
-  {
-    "id": "mighty-2",
-    "name": "Mighty 2",
-    "description": "When making attack actions with this weapon, increase the relevant combat charactic by 2 (Fight for melee attack actions, and Shoot for ranged attack actions).",
-    "effect": {
-      "characteristic": "fight_shoot",
-      "bonus": 2,
-      "conditional": false
-    },
-    "cost": 25
-  },
-  {
     "id": "pierce-1",
-    "name": "Pierce 1",
-    "description": "When making attack actions with this weapon for the purpose of the Mathhammer damage calculator, reduce the target's Armour by 1 (to a minimum of 0) before working out damage.",
+    "name": "Piercing 1",
+    "description": "When making an attack action with this weapon, subtract 1 from the target’s Armour characteristic (to a minimum of 0).",
     "effect": {
       "characteristic": "pierce",
       "bonus": 1,
       "conditional": false
     },
-    "cost": 15
+    "cost": 5
   },
   {
     "id": "pierce-2",
-    "name": "Pierce 2",
-    "description": "When making attack actions with this weapon for the purpose of the Mathhammer damage calculator, reduce the target's Armour by 2 (to a minimum of 0) before working out damage.",
+    "name": "Piercing 2",
+    "description": "When making an attack action with this weapon, subtract 2 from the target’s Armour characteristic (to a minimum of 0).",
     "effect": {
       "characteristic": "pierce",
       "bonus": 2,
       "conditional": false
     },
-    "cost": 25
+    "cost": 10
   },
   {
     "id": "two-handed",
     "name": "Two Handed",
-    "description": "This weapon counts as two hand weapons for the sake of equipment restrictions.",
+    "description": "When determining how many melee weapons the bearer is equipped with, this weapon counts as two.",
     "effect": null,
-    "cost": 0
+    "cost": -5
   },
   {
     "id": "whipcrack",
     "name": "Whipcrack",
-    "description": "When making melee attack actions with this weapon, the target cannot make reactions.",
+    "description": "When making an attack action with this weapon, unless used as an off-hand weapon, the target cannot make reactions.",
     "effect": null,
-    "cost": 0
+    "cost": 5
   },
   {
     "id": "unreliable",
     "name": "Unreliable",
     "description": "When making an attack action with this weapon, if any hit rolls result in a 1, all hit rolls are discarded and the attack action ends.",
     "effect": null,
-    "cost": -10
+    "cost": -5
   },
   {
     "id": "reload",
@@ -85,27 +63,44 @@
   {
     "id": "brace",
     "name": "Brace",
-    "description": "A fighter may be equipped with two weapons with this special rule and have it count as a single ranged weapon.",
+    "description": "When determining how many ranged weapons a fighter is equipped with, two weapons with this special rule count as one.",
     "effect": null,
     "cost": 0
+  },
+  {
+    "id": "blessed",
+    "name": "Blessed",
+    "description": "When making attack action with this weapon targeting a `VAMPIRE`, `DAEMON` or `THRALL`, add 1 to the Critical Damage characteristic of this weapon.",
+    "effect": null,
+    "cost": 10
+  },
+  {
+    "id": "blast",
+    "name": "Blast",
+    "description": "When making an attack action with this weapon, for each critical hit, make an additional hit roll against a visible enemy fighter within 1\" of the target.",
+    "effect": null,
+    "cost": 5
+  },
+  {
+    "id": "one-use",
+    "name": "One-use",
+    "description": "This weapon can only be used for one attack action each battle.",
+    "effect": null,
+    "cost": -5
   },
   {
     "id": "cumbersome",
     "name": "Cumbersome",
-    "description": "A fighter wielding this weapon cannot make the Counter [reaction]",
+    "description": "When the bearer is the target of a melee attack action, subtract 1 from their Fight characteristic.",
     "effect": null,
-    "cost": 0
+    "cost": -5
   },
   {
-    "id": "pierce-3",
-    "name": "Pierce 3",
-    "description": "When making attack actions with this weapon for the purpose of the Mathhammer damage calculator, reduce the target's Armour by 3 (to a minimum of 0) before working out damage.",
-    "effect": {
-      "characteristic": "pierce",
-      "bonus": 3,
-      "conditional": false
-    },
-    "cost": 35
+    "id": "Poisoned",
+    "name": "Poisoned",
+    "description": "When making an attack action with this weapon, if any damage is allocated to the target, they are poisoned. When a poisoned fighter is activated, roll a dice. On a 1, the fighter is no longer poisoned. On a 2+, allocate 2 damage points to that fighter.",
+    "effect": null,
+    "cost": 10
   },
   {
     "id": "brutal",
@@ -115,10 +110,28 @@
     "cost": 5
   },
   {
-    "id": "poisoned",
-    "name": "Poisoned",
-    "description": "When making an attack action with this weapon, if any damage is allocated to the target, they are poisoned. When a poisoned fighter is activated, roll a dice. On a 1, the fighter is no longer poisoned. On a 2+, allocate 2 damage points to that fighter.",
+    "id": "unwieldy",
+    "name": "Unwieldy",
+    "description": "The bearer cannot use this weapon as part of a dual wielding attack, either as the main hand or the off-hand weapon.",
     "effect": null,
-    "cost": 10
+    "cost": -5
+  },
+  {
+    "id": "point-blank",
+    "name": "Point Blank",
+    "description": "This ranged weapon may be used for melee\nattack actions: set the weapon's Range characteristic to 1\" and use the bearer’s Fight characteristic for the hit rolls.",
+    "effect": null,
+    "cost": 0
+  },
+  {
+    "id": "piercing-3",
+    "name": "Piercing 3",
+    "description": "When making an attack action with this weapon, subtract 3 from the target’s Armour characteristic (to a minimum of 0).",
+    "effect": {
+      "characteristic": "pierce",
+      "bonus": 3,
+      "conditional": false
+    },
+    "cost": 15
   }
 ]

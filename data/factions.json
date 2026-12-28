@@ -2,11 +2,14 @@
   {
     "id": "clan-eshin",
     "name": "Clan Eshin",
+    "status": "core",
+    "exclude": "no",
     "description": "",
     "warband_size": 20,
-    "special_rules": "All `Clan Eshin` fighters have the following rules:",
+    "special_rules": "",
     "faction_ability_ids": [
-      "shadowy-killers"
+      "strength-in-numbers",
+      "slink-away"
     ],
     "fighters": [],
     "weapons": [],
@@ -19,25 +22,30 @@
       "halberd": "hero",
       "sling": "all",
       "item:shield": "all",
-      "item:light-armour": "all",
+      "item:light-armour": "hero",
       "throwing-stars": "hero",
       "warplock-pistol": "hero",
-      "weeping-blades": "hero"
-    }
+      "flail": "all",
+      "weeping-blade": "hero",
+      "item:smoke-bomb": "all",
+      "throwing-dagger": "all"
+    },
+    "warband_keyword": "Eshin"
   },
   {
     "id": "sisters-of-sigmar",
     "name": "Sisters of Sigmar",
+    "status": "core",
+    "exclude": "no",
     "description": "",
     "warband_size": 15,
-    "special_rules": "All `Sisters of Sigmar` fighters have access to the following rules:\n\n### [Trait] Sigmar’s Blessing\nThis fighter may call for one of Sigmar's Blessings by spending saved Wyrd Dice:\n\n- **Heart of Steel:** During this fighter’s activation, you may discard one saved Wyrd Dice to automatically pass a panic test.\n- **Righteous Fury:** During this fighter’s activation, after making a hit roll, you may discard one saved Wyrd Dice to turn a hit into a critical hit.\n- **Sigmar Protects:** During an enemy fighter’s activation, you may discard one saved Wyrd Dice to perform a reaction with this fighter without needing or spending an action to do so.\n\n### [Reaction] Martyrdom\nA fighter can make this reaction when they suffer enough damage to take them out of action, but before removing them from the battlefield. Gain a [double] with a value of 1. If this fighter is a `Hero`, gain a [triple] with a value of 1 instead. If this fighter is a `LEADER`, gain a [quad] with a value of 1 instead.",
+    "special_rules": "",
     "faction_ability_ids": [
-      "sigmars-blessing"
+      "fervent-prayer"
     ],
     "fighters": [],
     "weapons": [],
     "equipment": {
-      "sword": "all",
       "club": "all",
       "flail": "all",
       "great-weapon": "all",
@@ -47,15 +55,19 @@
       "item:heavy-armour": "hero",
       "item:light-armour": "all",
       "item:shield": "all",
-      "sigmarite-warhammer": "hero"
-    }
+      "sigmarite-warhammer": "hero",
+      "dagger": "all",
+      "item:prayer-beads": "all"
+    },
+    "warband_keyword": "Sisters of Sigmar"
   },
   {
     "id": "mercenaries",
     "name": "Mercenaries",
     "description": "",
     "warband_size": 15,
-    "special_rules": "When creating a Mercenary warband, you must select two of the following rules to represent your warband’s home province:\n\n### Huntsmen\nIncrease the Shoot characteristic of all Marksmen by 1.\n\n### Hardy\nIncrease the Health characteristic of all Militia and Champions by 2.\n\n### State Troopers\nIncrease the Fight characteristic of all Militia by 1.\n\n### Well Drilled\nAt the end of each Aftermath Sequence, select one Henchman to earn 1 Renown.\n\n### Unyielding\nIncrease the Bravery characteristic of all fighters by 1.\n\n### Wealthy Patrons\nGain an additional 20gc when collecting income in the aftermath sequence.\n\n### Well-connected\nReduce hiring fee of Hired Swords by 50%\n\n### Deeply Religious\nRoll 7 initiative dice in each initiative phase instead of 6.\n\n### Desperate\nYou cannot recruit Warriors or Marksmen, but Youngbloods are free.",
+    "special_rules": "",
+    "faction_ability_ids": [],
     "fighters": [],
     "weapons": [],
     "equipment": {
@@ -67,7 +79,6 @@
       "dagger": "all",
       "flail": "all",
       "sword": "all",
-      "wawr": "all",
       "bow": "all",
       "crossbow": "all",
       "handgun": "hero",
@@ -76,15 +87,22 @@
       "item:shield": "all",
       "great-weapon": "all",
       "warhammer": "all",
-      "blunderbuss": "all"
+      "blunderbuss": "all",
+      "morning-star": "all",
+      "throwing-dagger": "all"
     }
   },
   {
     "id": "possessed",
-    "name": "Possessed",
+    "name": "Cult of the Possessed",
+    "status": "core",
+    "exclude": "no",
     "description": "",
-    "warband_size": null,
+    "warband_size": 15,
     "special_rules": "",
+    "faction_ability_ids": [
+      "glorious-death"
+    ],
     "fighters": [],
     "weapons": [],
     "equipment": {
@@ -99,15 +117,22 @@
       "bow": "all",
       "item:heavy-armour": "hero",
       "item:light-armour": "all",
-      "item:shield": "all"
-    }
+      "item:shield": "all",
+      "morning-star": "all"
+    },
+    "warband_keyword": "Possessed"
   },
   {
     "id": "witch-hunters",
     "name": "Witch Hunters",
+    "status": "core",
+    "exclude": "no",
     "description": "",
     "warband_size": 15,
     "special_rules": "",
+    "faction_ability_ids": [
+      "sudden-accusation"
+    ],
     "fighters": [],
     "weapons": [],
     "equipment": {
@@ -124,7 +149,148 @@
       "crossbow-pistol": "hero",
       "pistol": "hero",
       "item:light-armour": "all",
+      "item:shield": "all",
+      "morning-star": "all"
+    },
+    "warband_keyword": "Witch Hunters"
+  },
+  {
+    "id": "the-undead",
+    "name": "The Undead",
+    "status": "core",
+    "exclude": "no",
+    "description": "",
+    "warband_size": 15,
+    "special_rules": "",
+    "faction_ability_ids": [],
+    "fighters": [],
+    "weapons": [],
+    "equipment": {
+      "axe": "hero",
+      "club": "all",
+      "dagger": "all",
+      "great-weapon": "hero",
+      "halberd": "hero",
+      "spear": "hero",
+      "sword": "hero",
+      "warhammer": "hero",
+      "bow": "hero",
+      "item:heavy-armour": "hero",
+      "item:light-armour": "hero",
+      "item:shield": "hero",
+      "flail": "hero",
+      "morning-star": "hero"
+    },
+    "warband_keyword": "UNDEAD"
+  },
+  {
+    "id": "hired-sword",
+    "name": "Hired Swords",
+    "description": "",
+    "warband_size": null,
+    "special_rules": "",
+    "faction_ability_ids": [],
+    "fighters": [],
+    "weapons": [],
+    "equipment": {}
+  },
+  {
+    "id": "elf-rangers",
+    "name": "Elf rangers",
+    "status": "playtest",
+    "exclude": "no",
+    "description": "",
+    "warband_size": 10,
+    "special_rules": "",
+    "faction_ability_ids": [
+      "unerring-aim",
+      "fleet-of-foot"
+    ],
+    "fighters": [],
+    "weapons": [],
+    "equipment": {
+      "ithilmar-sword": "all",
+      "ithilmar-spear": "all",
+      "ithilmar-axe": "all",
+      "sword": "all",
+      "dagger": "all",
+      "elf-ranger-bow": "all",
+      "bow": "all",
+      "item:light-armour": "all",
+      "item:shield": "all",
+      "item:elven-cloak": "all",
+      "item:hunting-falcon": "all",
+      "spear": "all"
+    },
+    "warband_keyword": "Rangers"
+  },
+  {
+    "id": "dwarf-treasure-hunters",
+    "name": "Dwarf Treasure Hunters",
+    "status": "playtest",
+    "exclude": "yes",
+    "description": "",
+    "warband_size": null,
+    "special_rules": "",
+    "faction_ability_ids": [],
+    "fighters": [],
+    "weapons": [],
+    "equipment": {
+      "dwarven-axe": "hero",
+      "sword": "all",
+      "warhammer": "all",
+      "great-weapon": "all",
+      "spear": "all",
+      "club": "all",
+      "dagger": "all",
+      "crossbow": "all",
+      "dwarven-handgun": "hero",
+      "dwarven-pistol": "hero",
+      "item:heavy-armour": "all",
+      "item:light-armour": "all",
       "item:shield": "all"
-    }
+    },
+    "warband_keyword": "Treasure Hunters"
+  },
+  {
+    "id": "beastmen-raiders",
+    "name": "Beastmen Raiders",
+    "status": "playtest",
+    "exclude": "no",
+    "description": "",
+    "warband_size": 15,
+    "special_rules": "",
+    "faction_ability_ids": [
+      "primal-fury",
+      "raider-ambush"
+    ],
+    "fighters": [],
+    "weapons": [],
+    "equipment": {
+      "axe": "all",
+      "club": "all",
+      "dagger": "all",
+      "great-weapon": "hero",
+      "morning-star": "all",
+      "spear": "all",
+      "bow": "all",
+      "item:light-armour": "hero",
+      "item:shield": "all"
+    },
+    "warband_keyword": "Raiders"
+  },
+  {
+    "id": "restless-dead",
+    "name": "The Restless Dead",
+    "status": "playtest",
+    "exclude": "no",
+    "description": "",
+    "warband_size": 15,
+    "special_rules": "",
+    "faction_ability_ids": [],
+    "fighters": [],
+    "weapons": [],
+    "equipment": {},
+    "warband_keyword": "RESTLESS DEAD"
   }
 ]

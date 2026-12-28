@@ -1,143 +1,744 @@
 [
   {
-    "id": "blessed-sight",
-    "name": "Blessed Sight",
-    "category": "sisters-of-sigmar",
-    "ability_type": "double",
-    "description": "Roll (X) dice. For each roll of 5+, add one wyrd dice to your saved wyrd dice. Then, this fighter makes a Wait action."
-  },
-  {
-    "id": "stealthy",
-    "name": "Stealthy",
-    "category": "agility",
-    "ability_type": "trait",
-    "description": "Whenever an enemy fighter is targeting this fighter, this fighter is in cover if both of the following are true:\n- It is more than 6” from the enemy fighter.\n- It is within 1” of an obstacle, or part of its base is underneath any part of a terrain piece."
-  },
-  {
     "id": "one-with-the-shadows",
-    "name": "One with the shadows",
-    "category": "clan-eshin",
-    "ability_type": "trait",
-    "description": "If this fighter is in cover from an enemy fighter, it is not visible to that fighter."
-  },
-  {
-    "id": "slink-away",
-    "name": "Slink away",
+    "name": "One With The Shadows",
     "category": "clan-eshin",
     "ability_type": "double",
-    "description": "This fighter makes a free retreat action."
-  },
-  {
-    "id": "murder-stab",
-    "name": "Murder Stab",
-    "category": "clan-eshin",
-    "ability_type": "double",
-    "description": "Add half the value of this ability (rounding up) to the Fight characteristic of this fighter’s next melee attack action."
-  },
-  {
-    "id": "shadowy-killers",
-    "name": "Shadowy Killers",
-    "category": "clan-eshin",
-    "ability_type": "trait",
-    "description": "Whenever this fighter is activated, if it is not visible to enemy fighters, you may add 1 to the critical hit characteristic of their next attack action."
+    "description": "A fighter cannot use this ability when visible to enemy fighters or when carrying wyrdstone tokens. Remove this fighter from the battlefield. This fighter is now **hidden**.\n"
   },
   {
     "id": "skitterleap",
     "name": "Skitterleap",
     "category": "clan-eshin",
     "ability_type": "triple",
-    "description": "Magical ability. A fighter cannot use this ability while within 1” of an enemy fighter or when carrying a token. Remove this fighter from the battlefield, then set it up on the battlefield floor or on a platform, more than 6” from all enemy warriors, objective markers and scenario tokens.\n"
+    "description": "*Magical ability*. A fighter cannot use this ability while within 1” of an enemy fighter or when carrying a treasure token. Remove this fighter from the battlefield, then set it up on the battlefield floor or on a platform, more than 6” from all enemy warriors, objective markers and treasure tokens.\n"
   },
   {
     "id": "gnawdoom",
     "name": "Gnawdoom",
     "category": "clan-eshin",
-    "ability_type": "triple",
-    "description": "Magical ability. Select an enemy fighter within 6” and roll (X) d6. For each roll that exceeds the target’s Defense characteristic, allocate 2 damage points to that enemy fighter."
+    "ability_type": "double",
+    "description": "*Magical ability*. Select a visible enemy fighter within 6” and roll (X) dice. For each roll of 2+, allocate 1 damage points to that enemy fighter."
   },
   {
-    "id": "enshrouding-shadows",
-    "name": "Enshrouding Shadows",
+    "id": "enshrouding-darkness",
+    "name": "Enshrouding Darkness",
     "category": "clan-eshin",
     "ability_type": "triple",
-    "description": "Magical ability. Until the end of the battleround, friendly fighters within (X/2)” of this fighter are not visible to other fighters."
+    "description": "*Magical ability*. Until the end of the battle round, fighters within (X/2)\" of this fighter are not visible to fighters more than 1\" away from them."
   },
   {
     "id": "pack-tactics",
     "name": "Pack Tactics",
     "category": "clan-eshin",
     "ability_type": "double",
-    "description": "For this fighter’s next attack action, you may add 1 to it’s Fight characteristic for each friendly Henchman within 1” of the target."
+    "description": "Select a visible friendly `Henchman` within 3\" of this fighter. That fighter makes a free move action or a free attack action."
   },
   {
     "id": "sigmars-blessing",
     "name": "Sigmar’s Blessing",
     "category": "sisters-of-sigmar",
     "ability_type": "trait",
-    "description": "This fighter may call for one of Sigmar’s Blessings by spending saved Wyrd Dice:\n\n- **Heart of Steel:** During this fighter’s activation, you may discard one saved Wyrd Dice to automatically pass a panic test.\n- **Righteous Fury:** During this fighter’s activation, after making a hit roll, you may discard one saved Wyrd Dice to turn a hit into a critical hit.\n- **Sigmar Protects:** During an enemy fighter’s activation, you may discard one saved Wyrd Dice to perform a reaction with this fighter without needing or spending an action to do so."
+    "description": "All `Sisters of Sigmar` fighters may call for one of Sigmar’s Blessings by spending saved Wyrd Dice:\n\n- **Hearts of Steel:** When a fighter is asked to take a Bravery test, you may discard one saved Wyrd Dice to automatically pass the test.\n- **Righteous Fury:** During a fighter’s activation, after making a hit roll, you may discard one saved Wyrd Dice to turn a miss into a hit.\n- **Sigmar Protects:** During an enemy fighter’s activation, you may discard one saved Wyrd Dice to perform a reaction with a fighter without needing or spending an action to do so."
+  },
+  {
+    "id": "strategize",
+    "name": "Strategize",
+    "category": "mercenaries",
+    "ability_type": "double",
+    "description": "The next time this fighter makes a wait action this activation, roll (X) dice. For each roll of 4+, you may add 1 wyrd dice do your saved wyrd dice.\n"
+  },
+  {
+    "id": "driven-by-greed",
+    "name": "Driven by Greed",
+    "category": "mercenaries",
+    "ability_type": "double",
+    "description": "A fighter can only use this ability if it is carrying, or is within 1” of a wyrdstone token. Add 1 to the Fight and Attacks characteristics of this fighter’s next melee attack action."
+  },
+  {
+    "id": "hunters-eye",
+    "name": "Hunter’s Eye",
+    "category": "mercenaries",
+    "ability_type": "double",
+    "description": "For this fighter’s next ranged attack action, add 1 to the damage points allocated to the target by each hit and critical hit."
+  },
+  {
+    "id": "martial-exemplar",
+    "name": "Martial Discipline",
+    "category": "mercenaries",
+    "ability_type": "trait",
+    "description": "When this fighter is recruited to the warband you may increase it’s Fight or Shoot characteristic by 1."
+  },
+  {
+    "id": "lead-by-example",
+    "name": "Lead By Example",
+    "category": "unique",
+    "ability_type": "triple",
+    "description": "A fighter can use this ability after taking an enemy fighter out of action. Select up to two visible friendly fighters with the `HENCHMAN` keyword within 6” of this fighter. Each of those fighters can make a free move or a free attack action."
+  },
+  {
+    "id": "command",
+    "name": "Give Order",
+    "category": "mercenaries",
+    "ability_type": "triple",
+    "description": "Place an **order token** within 12\" of this fighter and select one of the effects below:\n- **Seize**: Until the end of the battle round, friendly fighters may add 1 to their Fight or Shoot characteristic when attacking a target within 2\" of that token.\n- **Hold**: Until the end of the battle round, subtract 1 from the Bravery characteristic of friendly fighters within 2\" of that token."
+  },
+  {
+    "id": "condemn",
+    "name": "Condemn",
+    "category": "witch-hunters",
+    "ability_type": "triple",
+    "description": "Select up to (X/2) visible enemy fighters. Those fighters are condemned. For each selected fighter, increase Zeal by 1. If the selected fighter is a `WIZARD`, `DAEMON` or `VAMPIRE`, increase Zeal by 3 instead."
+  },
+  {
+    "id": "incite-rabble",
+    "name": "Incite Rabble",
+    "category": "witch-hunters",
+    "ability_type": "double",
+    "description": "Select a friendly `Henchman` within 6” of this fighter. That `Henchman` makes a free move action. Then, increase Zeal by 1."
+  },
+  {
+    "id": "self-flagellation",
+    "name": "Self-Flagellation",
+    "category": "witch-hunters",
+    "ability_type": "double",
+    "description": "Allocate (X/2) damage points to this fighter and increase Zeal by 1. Add 1 to the Attacks characteristic of melee attack actions made by this fighter until the end of their activation."
+  },
+  {
+    "id": "death-grip",
+    "name": "Death Grip",
+    "category": "witch-hunters",
+    "ability_type": "double",
+    "description": "After this fighter's next melee attack action in this activation, if any hit roll results in a hit or a critical hit, they must forfeit 1 of their actions in this battle round."
+  },
+  {
+    "id": "unshakeable",
+    "name": "Unshakeable",
+    "category": "witch-hunters",
+    "ability_type": "trait",
+    "description": "This fighter automatically passes any Panic tests it is required to take."
+  },
+  {
+    "id": "penitent",
+    "name": "Penitent",
+    "category": "witch-hunters",
+    "ability_type": "trait",
+    "description": "This fighter cannot be equipped with ranged weapons or wear any armour."
+  },
+  {
+    "id": "words-of-healing",
+    "name": "Words of Healing",
+    "category": "sisters-of-sigmar",
+    "ability_type": "triple",
+    "description": "Remove (X/2) damage points allocated to each friendly fighter within 6\" of this fighter. If you discard a saved wyrd dice, remove (X) damage points instead."
+  },
+  {
+    "id": "hammer-of-sigmar",
+    "name": "Hammer of Sigmar",
+    "category": "sisters-of-sigmar",
+    "ability_type": "triple",
+    "description": "Until the end of this fighter's activation, add 1 to the Hit Damage and Critical Damage characteristics of their weapon. In addition, the weapon gains the blessed weapon rule."
+  },
+  {
+    "id": "soulfire",
+    "name": "Soulfire",
+    "category": "sisters-of-sigmar",
+    "ability_type": "quad",
+    "description": "Allocate D3 damage points to each visible enemy fighter within 6” of this fighter. If the enemy fighter is a `Vampire`, `Daemon` or `Thrall`, allocate D3+3 damage points instead."
+  },
+  {
+    "id": "touch-of-chaos",
+    "name": "Touch of chaos",
+    "category": "possessed",
+    "ability_type": "quad",
+    "description": "*Magical ability*. Select a visible fighter within 1” of this fighter. That fighter must take a Bravery test. If the test fails, the fighter is immediately removed from the battlefield. The fighter does not count as taken out of action, but gains the `MUTANT` keyword."
+  },
+  {
+    "id": "puppet-master",
+    "name": "Puppet Master",
+    "category": "possessed",
+    "ability_type": "triple",
+    "description": "*Magical ability*. Select a visible fighter within 6\" of this fighter. That fighter must pass a Bravery test or immediately make a free Move, Retreat, or Attack action of your choice (a friendly fighter can choose to automatically fail the Bravery test)."
+  },
+  {
+    "id": "curse-of-agony",
+    "name": "Curse of Agony",
+    "category": "possessed",
+    "ability_type": "double",
+    "description": "*Magical ability*. Select a visible fighter within 12\" of this fighter. Until the end of the battle round, when that fighter makes an action other than the Wait action, allocate (X/2) damage points to that fighter."
+  },
+  {
+    "id": "armour-of-faith",
+    "name": "Armour of Faith",
+    "category": "sisters-of-sigmar",
+    "ability_type": "trait",
+    "description": "This fighter refuses to wear any armour, and is always considered to be in Cover."
+  },
+  {
+    "id": "ascended",
+    "name": "Ascended",
+    "category": "possessed",
+    "ability_type": "trait",
+    "description": "In the aftermath sequence, this fighter is always considered to be Marked for Greatness. The Daemon within refuses to be equipped with any equipment, weapons or armour."
+  },
+  {
+    "id": "hollowed",
+    "name": "Hollowed",
+    "category": "possessed",
+    "ability_type": "trait",
+    "description": "This fighter automatically passes any Bravery tests it is required to take."
+  },
+  {
+    "id": "the-hunger",
+    "name": "The Hunger",
+    "category": "undead",
+    "ability_type": "double",
+    "description": "A fighter can use this ability after taking an enemy fighter out of action with a melee attack action. Remove (X) damage points from this fighter, and add a Wyrd Dice to your saved Wyrd Dice."
+  },
+  {
+    "id": "undying-loyalty",
+    "name": "Undying Loyalty",
+    "category": "undead",
+    "ability_type": "reaction",
+    "description": "A fighter can make this reaction when a `VAMPIRE` within 3\" of them is targeted by an attack action, after the damage is totalled but before it is allocated, if it is enough for that `VAMPIRE` to be taken out of action. Allocate those damage points, one at a time, to this fighter instead. If this fighter is taken out of action, allocate any remaining damage points to that friendly `VAMPIRE`."
+  },
+  {
+    "id": "shambling-horde",
+    "name": "Shambling Horde",
+    "category": "undead",
+    "ability_type": "double",
+    "description": "Select up to (X/2) visible friendly fighters with the `Zombie` keyword. Those fighters can each immediately make a free move action of up to 3\", as long as they end that move action closer to this fighter."
+  },
+  {
+    "id": "chilling-howl",
+    "name": "Chilling Howl",
+    "category": "undead",
+    "ability_type": "double",
+    "description": "Select each enemy fighter within 6” of this fighter. Until the end of the battle round, those fighters cannot make reactions."
+  },
+  {
+    "id": "whack",
+    "name": "Whack",
+    "category": "hired-sword",
+    "ability_type": "double",
+    "description": "Select an enemy fighter within 1\" of this fighter. That fighter makes a free move action directly away from this fighter, as if it jumped. When making that move action, it can move up to (X\"). If it cannot move away from this fighter, allocate (X/2) damage points to that fighter instead."
+  },
+  {
+    "id": "bodyguard",
+    "name": "Bodyguard",
+    "category": "hired-sword",
+    "ability_type": "reaction",
+    "description": "A fighter can make this reaction when a friendly `HERO` within 1\" is targeted by an attack action. That attack action targets this fighter instead."
+  },
+  {
+    "id": "slayer-oath",
+    "name": "Slayer Oath",
+    "category": "hired-sword",
+    "ability_type": "reaction",
+    "description": "When this fighter is allocated enough damage to take them out of action, before it is removed from the battlefield, this fighter makes a free attack action."
+  },
+  {
+    "id": "frenzy",
+    "name": "Frenzy",
+    "category": "hired-sword",
+    "ability_type": "double",
+    "description": "A fighter can only use this ability if it has been allocated 8 or more damage points. This fighter makes a free melee attack action."
+  },
+  {
+    "id": "guard",
+    "name": "Guard",
+    "category": "hired-sword",
+    "ability_type": "trait",
+    "description": "When this fighter makes the Wait action, increase it's Fight characteristic by 2 until its next activation."
+  },
+  {
+    "id": "heckle",
+    "name": "Heckle",
+    "category": "hired-sword",
+    "ability_type": "double",
+    "description": "Select (X/2) enemy fighters that are within 6\" of this fighter. Until the end of the battle round, when making attack actions, those fighters must reduce their Fight and Shoot characteristics by 3, unless those attack actions target this fighter."
+  },
+  {
+    "id": "snatch",
+    "name": "Snatch",
+    "category": "hired-sword",
+    "ability_type": "double",
+    "description": "A fighter can use this ability while within 1\" of an enemy fighter carrying a treasure or wyrdstone token. Roll a d6: on a 2+, this fighter steals the token. Then, this fighter makes a free Retreat action."
+  },
+  {
+    "id": "wither",
+    "name": "Wither",
+    "category": "hired-sword",
+    "ability_type": "double",
+    "description": "*Magical ability*. Select a visible enemy fighter within 12” of this fighter. That fighter must reduce its Move, Fight and Shoot characteristics by (X/2) until the end of the battle round."
+  },
+  {
+    "id": "flight-of-zimmerman",
+    "name": "Flight of Zimmerman",
+    "category": "hired-sword",
+    "ability_type": "triple",
+    "description": "*Magical Ability.* This fighter makes a free move action, and for that move action, they count as flying. However, while flying, they cannot move vertically upwards more\nthan (X)\"."
+  },
+  {
+    "id": "fires-of-uzhul",
+    "name": "Fires of U'Zhul",
+    "category": "hired-sword",
+    "ability_type": "triple",
+    "description": "*Magical ability*. Select an enemy fighter within 12\" of this fighter to be the target and roll (X) dice. For each roll of 3+, allocate 2 damage points to the target. For each roll of 6, allocate 2 damage points to all fighters within 2\" (and visible to) the target."
+  },
+  {
+    "id": "stupidity",
+    "name": "Stupidity",
+    "category": "injuries",
+    "ability_type": "injury",
+    "description": "Unless activated within 3\" of a visible friendly `HERO` or enemy fighter, roll a die. On a 1-4, this fighter makes a Wait action. On a 5+, this fighter may activate as normal."
+  },
+  {
+    "id": "bounding-leaps",
+    "name": "Bounding Leaps",
+    "category": "hired-sword",
+    "ability_type": "double",
+    "description": "A fighter can only use this ability if there is a visible enemy fighter within 6\" of them. This fighter makes a free move action and must finish closer to the closest visible enemy fighter than they were at the start of that move action."
+  },
+  {
+    "id": "savage-mauling",
+    "name": "Savage Mauling",
+    "category": "hired-sword",
+    "ability_type": "triple",
+    "description": "This fighter makes a free melee attack action. Then, you may remove the target of that attack action from the battlefield, and place it back anywhere within 1\" of this fighter."
+  },
+  {
+    "id": "primal-fury",
+    "name": "Primal Fury",
+    "category": "beastmen-raiders",
+    "ability_type": "trait",
+    "description": "While this fighter is wounded, you may add 1 to its Fight characteristic. It automatically passes any Bravery test it is required to take, but it cannot make reactions.",
+    "faction_rule": true
+  },
+  {
+    "id": "ramming-charge",
+    "name": "Ramming Charge",
+    "category": "hired-sword",
+    "ability_type": "double",
+    "description": "A fighter can only use this ability if there is an enemy fighter within 6” of it. This fighter makes a free Move action, and must end that move action within 1” of that enemy fighter. Then, allocate (X/2) damage points to that enemy fighter."
+  },
+  {
+    "id": "denounce",
+    "name": "Denounce",
+    "category": "hired-sword",
+    "ability_type": "reaction",
+    "description": "A fighter may use this reaction when a visible `Wizard` uses a *magical ability*. Roll a d6: if the result is higher than this fighter’s Bravery characteristic, the ability is cancelled and the ability dice discarded."
+  },
+  {
+    "id": "incessant-chanting",
+    "name": "Incessant Chanting",
+    "category": "hired-sword",
+    "ability_type": "trait",
+    "description": "Increase the Bravery characteristic of all visible friendly fighters within 3” of this fighter by 1."
+  },
+  {
+    "id": "raise-dead",
+    "name": "Raise Dead",
+    "category": "hired-sword",
+    "ability_type": "double",
+    "description": "Set up a new Zombie wholly within 3\" of this fighter, on a platform or the battlefield floor. That Zombie is considered to be a friendly fighter, and can be activated as normal in this battle round. It has (X) damage points remaining. Raised Zombies are not added to the warband roster and crumble to dust at the end of the battle."
+  },
+  {
+    "id": "transference",
+    "name": "Transference",
+    "category": "hired-sword",
+    "ability_type": "triple",
+    "description": "Allocate up to (X) damage points to a fighter within 12” of this fighter, and then remove the same amount of damage points from a friendly `Thrall` within 3” of this fighter."
+  },
+  {
+    "id": "vanhels-danse-macabre",
+    "name": "Vanhel’s Danse Macabre",
+    "category": "hired-sword",
+    "ability_type": "triple",
+    "description": "Until the end of the battle round, `THRALLS` activated within (X)” of this fighter may increase their Move characteristic by 2, and their Attacks characteristics by 1."
+  },
+  {
+    "id": "baleful-challenge",
+    "name": "Baleful Challenge",
+    "category": "possessed",
+    "ability_type": "double",
+    "description": "Select a visible enemy fighter within 1” of this fighter. That enemy fighter makes a free melee attack action targeting this fighter. Then, add 2 to the Attacks and Fight characteristic of melee attack actions made by this fighter that targets that enemy fighter until the end of the activation."
+  },
+  {
+    "id": "unbending-will",
+    "name": "Unbending Will",
+    "category": "undead",
+    "ability_type": "trait",
+    "description": "Do not make injury rolls for this fighter. In addition, when this fighter is taken out of action, the warband starts wavering."
+  },
+  {
+    "id": "unholy-celerity",
+    "name": "Unholy Celerity",
+    "category": "undead",
+    "ability_type": "trait",
+    "description": "Once per battle round, this fighter can make a free move action.\n"
+  },
+  {
+    "id": "unfeeling-flesh",
+    "name": "Unfeeling Flesh",
+    "category": "undead",
+    "ability_type": "trait",
+    "description": "When resolving an attack action against this fighter, if none of the hit rolls score a critical hit, add 1 to this fighter's Armour characteristic."
+  },
+  {
+    "id": "foresight",
+    "name": "Foresight",
+    "category": "sisters-of-sigmar",
+    "ability_type": "double",
+    "description": "Select a friendly fighter within 6” of this fighter. Until the end of the battle round, all hit rolls targeting that fighter hit on a 5+, no matter the attacker's fight or shoot characteristics."
+  },
+  {
+    "id": "doom",
+    "name": "Doom",
+    "category": "sisters-of-sigmar",
+    "ability_type": "double",
+    "description": "Select each enemy fighter within 6” of this fighter. Until the end of the battle round, those fighters cannot make reactions."
+  },
+  {
+    "id": "running-death",
+    "name": "Running Death",
+    "category": "clan-eshin",
+    "ability_type": "triple",
+    "description": "This fighter makes a free move action or free retreat action. In addition, until the end of this fighter's activation, add 1 to the damage points allocated to enemy fighters by each critical hit from melee attack actions made by this fighter."
+  },
+  {
+    "id": "bloody-feast",
+    "name": "Gory Feast",
+    "category": "undead",
+    "ability_type": "double",
+    "description": "A `GHOUL` can use this ability if an enemy fighter was taken down by an attack action made by them this activation. Remove (X/2) damage points from each friendly `GHOUL` within 2\" of this fighter."
+  },
+  {
+    "id": "fleet-of-foot",
+    "name": "Fleet of foot",
+    "category": "elf-rangers",
+    "ability_type": "trait",
+    "description": "Once per activation, this fighter can make a free Move action.",
+    "faction_rule": true
+  },
+  {
+    "id": "unerring-aim",
+    "name": "Unerring aim",
+    "category": "elf-rangers",
+    "ability_type": "trait",
+    "description": "Once per battle round, when this fighter makes a ranged attack action with a Bow or Elven Bow and haven’t made a Move action yet in their activation, the weapon gains the **Pierce 1** special rule.",
+    "faction_rule": true
+  },
+  {
+    "id": "wyrdlung-rot",
+    "name": "Wyrdlung Rot",
+    "category": "injuries",
+    "ability_type": "injury",
+    "description": "This fighter can only make one Move action per battle round."
+  },
+  {
+    "id": "crippled-leg",
+    "name": "Crippled leg",
+    "category": "injuries",
+    "ability_type": "injury",
+    "description": "Subtract 1 from this fighter’s Move characteristic.",
+    "modifiers": [
+      {
+        "characteristic": "move",
+        "modifier": -1
+      }
+    ]
+  },
+  {
+    "id": "damaged-sword-arm",
+    "name": "Damaged Sword Arm",
+    "category": "injuries",
+    "ability_type": "injury",
+    "description": "Subtract 1 from this fighter’s Fight characteristic.",
+    "modifiers": [
+      {
+        "characteristic": "fight",
+        "modifier": -1
+      }
+    ]
+  },
+  {
+    "id": "devastated-eye",
+    "name": "Devastated eye",
+    "category": "injuries",
+    "ability_type": "injury",
+    "description": "Subtract 1 from this fighter’s Shoot characteristic.",
+    "modifiers": [
+      {
+        "characteristic": "shoot",
+        "modifier": -1
+      }
+    ]
+  },
+  {
+    "id": "festering-wound",
+    "name": "Festering wound",
+    "category": "injuries",
+    "ability_type": "injury",
+    "description": "Subtract 4 from this fighter’s Health characteristic. If this results in a Health characteristic of 0, they die.",
+    "modifiers": [
+      {
+        "characteristic": "health",
+        "modifier": -4
+      }
+    ]
+  },
+  {
+    "id": "nervous-tick",
+    "name": "Nervous tick",
+    "category": "injuries",
+    "ability_type": "injury",
+    "description": "Add 1 to this fighter’s Bravery characteristic.",
+    "modifiers": [
+      {
+        "characteristic": "bravery",
+        "modifier": 1
+      }
+    ]
+  },
+  {
+    "id": "hallucinations",
+    "name": "Hallucinations",
+    "category": "injuries",
+    "ability_type": "injury",
+    "description": "To this fighter, all enemy fighters are `Terrifying`."
+  },
+  {
+    "id": "claustrophobia",
+    "name": "Claustrophobia",
+    "category": "injuries",
+    "ability_type": "injury",
+    "description": "When this fighter is activated or ends a move action underneath a platform, it must pass a Bravery test or become panicked."
+  },
+  {
+    "id": "alcoholic",
+    "name": "Alcoholic",
+    "category": "injuries",
+    "ability_type": "injury",
+    "description": "This fighter cannot make reactions."
+  },
+  {
+    "id": "sticky-fingers",
+    "name": "Sticky Fingers",
+    "category": "injuries",
+    "ability_type": "injury",
+    "description": "Before collecting income in the aftermath sequence, roll a dice. On a 1-3, reduce the amount of Wyrdstone Shards delivered to your faction by 1 (to a minimum of 0)."
+  },
+  {
+    "id": "paranoia",
+    "name": "Paranoia",
+    "category": "injuries",
+    "ability_type": "injury",
+    "description": "This fighter counts as panicked while within 1” of friendly fighters."
+  },
+  {
+    "id": "mutation-vessel-of-the-gods",
+    "name": "Vessel of the Gods",
+    "category": "mutations",
+    "ability_type": "mutation",
+    "description": "When this fighter is deployed to the battlefield, you may add an additional wyrd dice to your saved wyrd dice."
+  },
+  {
+    "id": "mutation-deformed-wings",
+    "name": "Deformed Wings",
+    "category": "mutations",
+    "ability_type": "mutation",
+    "description": "Once per battle round, when this fighter makes a move action, it may count as flying; however, when flying, they cannot move vertically upwards more than 3\". In addition, this fighter does not suffer damage when falling, regardless of the distance."
+  },
+  {
+    "id": "mutation-black-blood",
+    "name": "Black Blood",
+    "category": "mutations",
+    "ability_type": "mutation",
+    "description": "Whenever this fighter is allocated damage from an attack action that scored a critical hit, allocate 1 damage to every visible fighter within 1”."
+  },
+  {
+    "id": "mutation-temporal-instability",
+    "name": "Temporal Instability",
+    "category": "mutations",
+    "ability_type": "mutation",
+    "description": "Once per battle round, when this fighter makes a Move action, you may subtract 2 from their Move characteristic to treat an obstacle as insignificant terrain."
+  },
+  {
+    "id": "mutation-horrific-appearance",
+    "name": "Horrific Appearance",
+    "category": "mutations",
+    "ability_type": "mutation",
+    "description": "This fighter gains the `Terrifying` keyword.",
+    "modifiers": [
+      {
+        "keyword": "TERRIFYING"
+      }
+    ]
+  },
+  {
+    "id": "mutation-cloud-of-flies",
+    "name": "Cloud of Flies",
+    "category": "mutations",
+    "ability_type": "mutation",
+    "description": "Subtract 1 from the Fight and Shoot characteristics (to a minimum of 1) of all fighters within 2” of this fighter."
+  },
+  {
+    "id": "mutation-metabolic-overdrive",
+    "name": "Metabolic Overdrive",
+    "category": "mutations",
+    "ability_type": "mutation",
+    "description": "Once per battle round, this fighter can make a free move action. If it does, allocate D3 damage points to this fighter."
+  },
+  {
+    "id": "mutation-rapid-regeneration",
+    "name": "Rapid Regeneration",
+    "category": "mutations",
+    "ability_type": "mutation",
+    "description": "Each time this fighter is activated, you can remove D3 damage points allocated to them."
+  },
+  {
+    "id": "mutation-daemonic-chitin",
+    "name": "Daemonic Chitin",
+    "category": "mutations",
+    "ability_type": "mutation",
+    "description": "Add 1 to this fighter's Armour characteristic.",
+    "modifiers": [
+      {
+        "characteristic": "defense",
+        "modifier": 1
+      }
+    ]
+  },
+  {
+    "id": "misdirection",
+    "name": "Misdirection",
+    "category": "elf-rangers",
+    "ability_type": "reaction",
+    "description": "Use this reaction when an enemy fighter ends a Move action within 3” of this fighter. Remove this fighter from the battlefield, and then set it up again within 3” of its original position."
+  },
+  {
+    "id": "fools-gold",
+    "name": "Fool's Gold",
+    "category": "elf-rangers",
+    "ability_type": "double",
+    "description": "*Magical Ability.* Select a visible terrain feature, and then select (X/2) enemy fighters within 6” of that terrain feature. The selected fighters must take a Bravery test, those who fail immediately makes a free move action that ends as close to that terrain feature as possible."
+  },
+  {
+    "id": "mind-razor",
+    "name": "Mind Razor",
+    "category": "elf-rangers",
+    "ability_type": "triple",
+    "description": "*Magical Ability.* Select a visible enemy fighter within 12” of this fighter. That fighter cannot make move or retreat actions this battle round. If that fighter has already activated in this battle round, they suffer (X/2) damage points instead."
+  },
+  {
+    "id": "one-step-ahead",
+    "name": "One Step Ahead",
+    "category": "elf-rangers",
+    "ability_type": "trait",
+    "description": "While this fighter is on the battlefield, you may roll 7 dice in each initiative phase, instead of 6."
+  },
+  {
+    "id": "call-to-battle",
+    "name": "Call to Battle",
+    "category": "elf-rangers",
+    "ability_type": "triple",
+    "description": "Until the end of the battle round, add 1 to the Attacks characteristic of melee attack actions made by visible friendly fighters while they are within 6\" of this fighter."
+  },
+  {
+    "id": "drillmaster",
+    "name": "Drillmaster",
+    "category": "strength",
+    "ability_type": "trait",
+    "description": "When earning renown in the aftermath sequence, if this fighter wasn’t taken out of action in the battle, you may select an additional `Henchman` to be marked for greatness."
   },
   {
     "id": "fearsome",
     "name": "Fearsome",
     "category": "strength",
     "ability_type": "trait",
-    "description": "Enemy fighters must take a Panic test when making melee attack actions against this fighter."
+    "description": "This fighter gains the `Terrifying` keyword.",
+    "modifiers": [
+      {
+        "keyword": "TERRIFYING"
+      }
+    ]
+  },
+  {
+    "id": "maintain-momentum-wits",
+    "name": "Maintain Momentum",
+    "category": "strength",
+    "ability_type": "trait",
+    "description": "When this fighter uses the Onslaught ability, it affects each melee attack action they make until the end of their activation, instead of only their next one."
   },
   {
     "id": "oppressor",
     "name": "Oppressor",
     "category": "strength",
     "ability_type": "trait",
-    "description": "Once per battle round, when an enemy fighter makes the ‘Retreat’ action, this fighter can make the ‘Cut Them Down’ reaction without having to forfeit an action to do so."
+    "description": "Once per battle round, when an enemy fighter makes the Retreat action, this fighter can make the ’Cut Them Down’ reaction without having to forfeit an action to do so."
+  },
+  {
+    "id": "shield-bash",
+    "name": "Shield Bash",
+    "category": "strength",
+    "ability_type": "trait",
+    "description": "This fighter can use a shield to make off-hand attacks. The attack deals no damage, but if the hit roll scores a hit or critical hit, the target makes a free Retreat action. You get to decide where it goes."
+  },
+  {
+    "id": "staggering-blows",
+    "name": "Staggering Blows",
+    "category": "strength",
+    "ability_type": "trait",
+    "description": "Whenever this fighter scores a critical hit with a melee attack action, the target cannot use reactions or abilities for the rest of the battle round."
   },
   {
     "id": "weapon-master",
     "name": "Weapon Master",
     "category": "strength",
     "ability_type": "trait",
-    "description": "Select a melee weapon type. When making attack actions with weapons of that type, increase the critical damage characteristic by 1."
+    "description": "Select a melee weapon type. When making attack actions with weapons of that type, add 1 to its critical damage characteristic."
   },
   {
-    "id": "staggering-blows",
-    "name": "Staggering Blows",
+    "id": "executioners-strike",
+    "name": "Executioner's Strike",
     "category": "strength",
-    "ability_type": "double",
-    "description": "A fighter can use this ability after allocating damage points to an enemy fighter with a melee attack action. That enemy fighter cannot use reactions for the rest of the battle round. In addition, if the melee attack action allocated damage points from a critical hit, the target cannot use abilities for the rest of the battle round."
+    "ability_type": "quad",
+    "description": "*Legendary ability.* This fighter makes a free attack action. Increase the Hit Damage and Critical Damage of that attack action by (X/2)."
   },
   {
-    "id": "shield-bash",
-    "name": "Shield Bash",
-    "category": "strength",
-    "ability_type": "double",
-    "description": "This ability requires the fighter being equipped with a shield. Select an enemy fighter within 1\" of this fighter. That fighter makes a free retreat action directly away from this fighter. If it cannot move away from this fighter, allocate (X/2) damage points to that fighter instead."
-  },
-  {
-    "id": "maintain-momentum",
-    "name": "Maintain Momentum",
-    "category": "strength",
-    "ability_type": "triple",
-    "description": "A fighter can only use this ability if an enemy fighter has been taken down by an attack action made by them this activation. This fighter makes a bonus move action or a bonus attack action."
-  },
-  {
-    "id": "indomitable",
-    "name": "Indomitable",
+    "id": "second-wind",
+    "name": "Second Wind",
     "category": "toughness",
     "ability_type": "trait",
-    "description": "Each time this fighter is activated, you can remove D3 damage points allocated to them."
+    "description": "Each time this fighter is activated, if it is wounded, you can remove D3 damage points allocated to them."
   },
   {
     "id": "nine-lives",
     "name": "Nine Lives",
     "category": "toughness",
     "ability_type": "trait",
-    "description": "When rolling for injuries, this fighter can re-roll a result of 11-12. In addition, there is no limit to the amount of permanent injuries this fighter may have."
+    "description": "When rolling for permanent injuries, this fighter can re-roll the first result of 11-12. The second result stands."
   },
   {
-    "id": "tough",
-    "name": "Tough",
+    "id": "tough-as-nails",
+    "name": "Tough as Nails",
     "category": "toughness",
     "ability_type": "trait",
-    "description": "Each time an attack action scores any critical hits on this fighter, 1 of those critical hits becomes a hit instead."
+    "description": "Increase this fighter's Health characteristic by 4.",
+    "modifiers": [
+      {
+        "characteristic": "health",
+        "modifier": 4
+      }
+    ]
+  },
+  {
+    "id": "bulwark",
+    "name": "Bulwark",
+    "category": "toughness",
+    "ability_type": "trait",
+    "description": "When equipped with a shield, friendly fighters within 1\" of this fighter are considered to be in cover."
   },
   {
     "id": "endure",
@@ -147,39 +748,53 @@
     "description": "A fighter can make this reaction after they are targeted by an attack action but before the hit rolls are made. Subtract 1 from the damage points allocated by each hit and critical hit (to a minimum of 1) from that attack action."
   },
   {
-    "id": "shield-wall",
-    "name": "Shield Wall",
-    "category": "toughness",
-    "ability_type": "double",
-    "description": "Until the end of the battle round, add (X/2) to the Defense characteristic of all friendly fighters within 1\" of this fighter when targeted by ranged attack actions."
-  },
-  {
-    "id": "bodyguard",
+    "id": "bodyguard-talent",
     "name": "Bodyguard",
     "category": "toughness",
     "ability_type": "double",
-    "description": "Select a friendly Hero within 1\" of this fighter. Until the end of the battle round, that Hero cannot be targeted while they are within 1\" of this fighter."
+    "description": "Select a friendly `Hero` within 1” of this fighter. Until the end of the battle round, while that `Hero` remains within 1\" of this fighter, they cannot be targeted by attack actions."
+  },
+  {
+    "id": "indomitable",
+    "name": "Indomitable",
+    "category": "toughness",
+    "ability_type": "quad",
+    "description": "*Legendary ability.* A fighter can only use this ability if an enemy fighter has been taken down by an attack action made by them this activation. Remove up to 10 damage points allocated to this fighter."
+  },
+  {
+    "id": "acrobatic",
+    "name": "Acrobatic",
+    "category": "agility",
+    "ability_type": "trait",
+    "description": "This fighter can end Retreat actions within 1” of enemy fighters."
   },
   {
     "id": "duelist",
     "name": "Duelist",
     "category": "agility",
     "ability_type": "trait",
-    "description": "Once per battle round, this fighter can make the ‘Counter’ reaction without having to forfeit an action to do so."
+    "description": "Once per battle round, this fighter can make the ’Counter’ reaction without having to forfeit an action to do so."
   },
   {
     "id": "infiltrator",
     "name": "Infiltrator",
     "category": "agility",
     "ability_type": "trait",
-    "description": "At the beginning of the first battle round, this fighter can make a free move action."
+    "description": "When this fighter is deployed to the battlefield, it may immediately make a free move action, as long as it ends that move action more than 6\" from enemy fighters."
+  },
+  {
+    "id": "stealthy",
+    "name": "Stealthy",
+    "category": "agility",
+    "ability_type": "trait",
+    "description": "When this fighter is targeted by a ranged attack action, it is considered to be in cover if it is more than 6\" away from the attacking fighter."
   },
   {
     "id": "wall-runner",
     "name": "Wall-Runner",
     "category": "agility",
     "ability_type": "trait",
-    "description": "This fighter may ignore the first 3\" moved vertically when climbing or falling."
+    "description": "When this fighter makes the Move action, they may ignore the first 3\" moved vertically when climbing or falling."
   },
   {
     "id": "step-aside",
@@ -196,81 +811,74 @@
     "description": "A fighter can only use this ability if they are within 1\" of an enemy fighter. This fighter makes a free Retreat action."
   },
   {
-    "id": "trip",
-    "name": "Trip",
+    "id": "rain-of-blows",
+    "name": "Rain of Blows",
     "category": "agility",
-    "ability_type": "double",
-    "description": "After this fighter’s next melee attack action in this activation, if at least 1 hit roll from that attack action results in a hit, the target must forfeit 1 of their actions in this battle round. If the target has already activated or if they have no more actions to forfeit, allocate (X/2) damage points to the target instead."
-  },
-  {
-    "id": "quick-shot",
-    "name": "Quick Shot",
-    "category": "agility",
-    "ability_type": "triple",
-    "description": "This fighter makes a free ranged attack action."
+    "ability_type": "quad",
+    "description": "*Legendary ability.* Add 3 to the Attacks characteristic of melee attack actions made by this fighter until the end of their activation."
   },
   {
     "id": "eagle-eyes",
     "name": "Eagle Eyes",
     "category": "perception",
     "ability_type": "trait",
-    "description": "When making an attack action using a bow, crossbow or handgun, this fighter may ignore the maximum range of the weapon, but if they do, they must reduce their Shoot characteristic by 1."
+    "description": "When making an attack action using a bow, crossbow or handgun, this fighter may ignore the maximum range of the weapon, but if they do, they must subtract 1 from their Shoot characteristic."
+  },
+  {
+    "id": "reckless",
+    "name": "Reckless",
+    "category": "perception",
+    "ability_type": "trait",
+    "description": "This fighter may target enemy fighters within 1” of friendly fighters with ranged attack actions. If they do, after making the hit rolls, roll a dice. On a 1, allocate the damage to one of the friendly fighters instead of the target."
   },
   {
     "id": "rapid-reload",
     "name": "Rapid Reload",
     "category": "perception",
     "ability_type": "trait",
-    "description": "At the end of the battleround, you may reload one of this fighter’s weapons with the Reload special rule."
+    "description": "At the end of each battle round, you may reload one of this fighter's weapons with the Reload special rule."
+  },
+  {
+    "id": "scout",
+    "name": "Scout",
+    "category": "perception",
+    "ability_type": "trait",
+    "description": "After making an exploration roll in the aftermath sequence, if the bearer is in the search party, you may resolve two encounters instead of one, even if one of the encounters is a mishap."
   },
   {
     "id": "surgical-precision",
     "name": "Surgical Precision",
     "category": "perception",
     "ability_type": "trait",
-    "description": "Select a ranged weapon type. When making attack actions with weapons of that type, increase the Critical Damage characteristic by 1."
+    "description": "This fighter's weapons gain the **Piercing 1** weapon rule."
   },
   {
     "id": "trick-shot",
     "name": "Trick Shot",
     "category": "perception",
     "ability_type": "trait",
-    "description": "When this fighter makes a ranged attack action, the target does not count as being in cover."
+    "description": "When this fighter makes the ranged attack action, the target does not count as being in cover."
   },
   {
     "id": "patient-hunter",
     "name": "Patient Hunter",
     "category": "perception",
     "ability_type": "reaction",
-    "description": "When an enemy fighter ends a move action while visible to this fighter, this fighter can target that enemy fighter with a free ranged attack action."
+    "description": "Once per battle round, when an enemy fighter ends a move action visible to this fighter, this fighter can target that enemy fighter with a free ranged attack action. For that attack action, subtract 1 from this fighter's Shoot characteristic."
   },
   {
-    "id": "reckless-shot",
-    "name": "Reckless Shot",
+    "id": "killing-shot",
+    "name": "Killing Shot",
     "category": "perception",
-    "ability_type": "double",
-    "description": "For this fighter’s next ranged attack action, it may target enemy fighters within 1\" of friendly fighters."
+    "ability_type": "quad",
+    "description": "*Legendary ability.* For this fighter's next ranged attack action, add (X/2) to its Shoot, Hit Damage and Critical Damage characteristics."
   },
   {
-    "id": "arcane-attunement",
-    "name": "Arcane Attunement",
+    "id": "bootlicker",
+    "name": "Bootlicker",
     "category": "wits",
     "ability_type": "trait",
-    "description": "Wizard only. Start each battle with one additional Wyrd Dice."
-  },
-  {
-    "id": "tactician",
-    "name": "Tactician",
-    "category": "wits",
-    "ability_type": "trait",
-    "description": "LEADER only. Start each battle with one additional Wyrd Dice."
-  },
-  {
-    "id": "pious",
-    "name": "Pious",
-    "category": "wits",
-    "ability_type": "trait",
-    "description": "Priest only. Start each battle with one additional Wyrd Dice."
+    "description": "When collecting income in the aftermath sequence, if this fighter was not taken out of action, your warband earns 1 additional favour."
   },
   {
     "id": "charismatic",
@@ -280,18 +888,18 @@
     "description": "Once per battle, this fighter can use the ‘Inspiring Presence’ ability without needing or spending ability dice to do so."
   },
   {
-    "id": "underground-contacts",
-    "name": "Underground Contacts",
+    "id": "master-tactician",
+    "name": "Master Tactician",
     "category": "wits",
     "ability_type": "trait",
-    "description": "When employing a hired sword, roll a d6. On a 4+, you may reduce the hiring fee by 50% (rounding up)."
+    "description": "`Leader` only. When seizing the initiative in the initiative phase, if there is a tie, do not roll off. Instead the player controlling this fighter chooses which tied player has the initiative. If multiple warbands have this talent, the players of those warbands roll off, and the winner chooses which tied player has the initiative."
   },
   {
-    "id": "maintain-momentum-wits",
-    "name": "Maintain Momentum",
+    "id": "well-connected",
+    "name": "Well-Connected",
     "category": "wits",
     "ability_type": "trait",
-    "description": "Leader only. When seizing the initiative, if there is a tie, do not roll off. Instead the player controlling this fighter chooses which tied player has the initiative. If multiple warbands have this talent, the players of those warbands roll off, and the winner chooses which tied player has the initiative."
+    "description": "Once per battle when recruiting a `Hired Sword`, roll a dice. On a 4+, you may reduce the hiring fee by 50% (rounding up)."
   },
   {
     "id": "fall-back",
@@ -301,164 +909,231 @@
     "description": "A fighter can make this reaction after they have been allocated the total damage points by a melee attack action. This fighter makes a free Retreat action."
   },
   {
-    "id": "lead-the-charge",
-    "name": "Lead the Charge",
-    "category": "wits",
-    "ability_type": "triple",
-    "description": "A fighter can use this ability after ending a move action within 1\" of an enemy fighter. Up to (X/2) friendly fighters within 6\" of this fighter can make a bonus move action, but must end that move action closer to this fighter."
-  },
-  {
     "id": "warcry",
     "name": "Warcry",
     "category": "wits",
     "ability_type": "triple",
-    "description": "Friendly fighters within 6\" of this fighter are no longer panicked, and do not have to take panic tests until the end of the battleround."
+    "description": "Select each friendly fighter within 6” of this fighter. Those fighters are no longer panicked, and do not have to take Bravery tests until the end of the battle round."
   },
   {
-    "id": "wyrdlung-rot",
-    "name": "Wyrdlung Rot",
-    "category": "unique",
-    "ability_type": "injury",
-    "description": "This fighter can only make one Move action per battle round."
+    "id": "coordinated-assault",
+    "name": "Coordinated Assault",
+    "category": "wits",
+    "ability_type": "quad",
+    "description": "*Legendary ability.* Select 3 friendly `Henchmen` within 6” of this fighter. Each selected fighter makes either a free move action, a free retreat action, or a free attack action."
   },
   {
-    "id": "crippled-leg",
-    "name": "Crippled leg",
-    "category": "unique",
-    "ability_type": "injury",
-    "description": "Subtract 1 from this fighter’s Move characteristic."
-  },
-  {
-    "id": "damaged-sword-arm",
-    "name": "Damaged Sword Arm",
-    "category": "unique",
-    "ability_type": "injury",
-    "description": "Subtract 1 from this fighter’s Fight characteristic."
-  },
-  {
-    "id": "devastated-eye",
-    "name": "Devastated eye",
-    "category": "unique",
-    "ability_type": "injury",
-    "description": "Subtract 1 from this fighter’s Shoot characteristic."
-  },
-  {
-    "id": "festering-wound",
-    "name": "Festering wound",
-    "category": "unique",
-    "ability_type": "injury",
-    "description": "Subtract 4 from this fighter’s Health characteristic. If this results in a Health characteristic of 0, they die."
-  },
-  {
-    "id": "nervous-tick",
-    "name": "Nervous tick",
-    "category": "unique",
-    "ability_type": "injury",
-    "description": "Add 1 to this fighter’s Bravery characteristic."
-  },
-  {
-    "id": "stupidity",
-    "name": "Stupidity",
-    "category": "unique",
-    "ability_type": "injury",
-    "description": "Unless activated within 3” of a visible friendly `Hero` or enemy fighter, roll a die. On a 1-4, this fighter makes a Wait action. On a 5+, this fighter may activate as normal."
-  },
-  {
-    "id": "hallucinations",
-    "name": "Hallucinations",
-    "category": "unique",
-    "ability_type": "injury",
-    "description": "To this fighter, all enemy fighters are `Terrifying`."
-  },
-  {
-    "id": "claustrophobia",
-    "name": "Claustrophobia",
-    "category": "unique",
-    "ability_type": "injury",
-    "description": "When this fighter is activated or ends a move action underneath a platform, it must pass a Bravery test or become panicked."
-  },
-  {
-    "id": "alcoholic",
-    "name": "Alcoholic",
-    "category": "unique",
-    "ability_type": "injury",
-    "description": "This fighter cannot make reactions."
-  },
-  {
-    "id": "sticky-fingers",
-    "name": "Sticky Fingers",
-    "category": "unique",
-    "ability_type": "injury",
-    "description": "Before collecting income in the aftermath sequence, roll a dice. On a 1-3, reduce the amount of Wyrdstone Shards delivered to your faction by 1 (to a minimum of 0)."
-  },
-  {
-    "id": "paranoia",
-    "name": "Paranoia",
-    "category": "unique",
-    "ability_type": "injury",
-    "description": "This fighter counts as panicked while within 1” of friendly fighters."
-  },
-  {
-    "id": "mutation-vessel-of-the-gods",
-    "name": "Vessel of the Gods",
-    "category": "unique",
+    "id": "horrible-scars",
+    "name": "Horrible Scars",
+    "category": "injuries",
     "ability_type": "trait",
-    "description": "When this fighter is deployed to the battlefield, you may add an additional wyrd dice to your saved wyrd dice."
+    "description": "This fighter gains the `Terrifying` keyword.",
+    "modifiers": [
+      {
+        "keyword": "TERRIFYING"
+      }
+    ]
   },
   {
-    "id": "mutation-deformed-wings",
-    "name": "Deformed Wings",
-    "category": "unique",
+    "id": "dark-allure",
+    "name": "Dark Allure",
+    "category": "blood-of-von-carstein",
     "ability_type": "trait",
-    "description": "Once per battle round, when this fighter makes a move action, it may count as flying; however, when flying, they cannot move vertically upwards more than 3\". In addition, this fighter does not suffer damage when falling, regardless of the distance."
+    "description": "When this fighter makes melee attack actions, enemy fighters cannot make reactions unless they pass a Bravery test."
   },
   {
-    "id": "mutation-black-blood",
-    "name": "Black Blood",
-    "category": "unique",
+    "id": "royal-blood",
+    "name": "Royal Blood",
+    "category": "blood-of-von-carstein",
     "ability_type": "trait",
-    "description": "Whenever this fighter is allocated damage from an attack action that scored a critical hit, allocate 1 damage to every visible fighter within 1”."
+    "description": "This fighter can use multiple abilities in each activation. The same ability can be used more than once, but abilities that grant free actions must be fully resolved before another ability can be used."
   },
   {
-    "id": "mutation-temporal-instability",
-    "name": "Temporal Instability",
-    "category": "unique",
+    "id": "thrill-of-the-hunt",
+    "name": "Thrill of the Hunt",
+    "category": "blood-of-von-carstein",
     "ability_type": "trait",
-    "description": "Once per battle round, when this fighter makes a Move action, you may subtract 2 from their Move characteristic to treat an obstacle as insignificant terrain."
+    "description": "When this fighter uses the 'Onslaught' ability, if the target is wounded, increase this fighter's Attacks characteristic by 2 instead of 1."
   },
   {
-    "id": "mutation-horrific-appearance",
-    "name": "Horrific Appearance",
-    "category": "unique",
-    "ability_type": "trait",
-    "description": "This fighter gains the `Terrifying` keyword."
+    "id": "transfixing-glare",
+    "name": "Transfixing Glare",
+    "category": "blood-of-von-carstein",
+    "ability_type": "reaction",
+    "description": "Use this reaction when a visible enemy fighter within 6\" of this fighter uses an action. That fighter must take a Bravery test. If the test fails, they must forfeit that action."
   },
   {
-    "id": "mutation-cloud-of-flies",
-    "name": "Cloud of Flies",
-    "category": "unique",
-    "ability_type": "trait",
-    "description": "Subtract 1 from the Fight and Shoot characteristics (to a minimum of 1) of all fighters within 2” of this fighter."
+    "id": "bat-form",
+    "name": "Bat Form",
+    "category": "blood-of-von-carstein",
+    "ability_type": "double",
+    "description": "For this fighter’s next move action, add 3 to its Move characteristic. During that move action, this fighter can fly."
   },
   {
-    "id": "mutation-metabolic-overdrive",
-    "name": "Metabolic Overdrive",
-    "category": "unique",
-    "ability_type": "trait",
-    "description": "Once per battle round, this fighter can make a free move action. If it does, allocate D3 damage points to this fighter."
+    "id": "blood-maddened-frenzy",
+    "name": "Blood-maddened Frenzy",
+    "category": "blood-of-von-carstein",
+    "ability_type": "triple",
+    "description": "A fighter can only use this ability if an enemy fighter has been taken down by an attack action made by this fighter this activation. This fighter makes a free attack action."
   },
   {
-    "id": "mutation-rapid-regeneration",
-    "name": "Rapid Regeneration",
-    "category": "unique",
-    "ability_type": "trait",
-    "description": "Each time this fighter is activated, you can remove D3 damage points allocated to them."
+    "id": "tentacles",
+    "name": "Tentacles",
+    "category": "mutations",
+    "ability_type": "mutation",
+    "description": "Counts as a melee weapon.",
+    "modifiers": [
+      {
+        "item": "mutation-tentacles",
+        "source": "weapons"
+      }
+    ]
   },
   {
-    "id": "mutation-daemonic-chitin",
-    "name": "Daemonic Chitin",
-    "category": "unique",
+    "id": "great-claw",
+    "name": "Great Claw",
+    "category": "mutations",
+    "ability_type": "mutation",
+    "description": "Counts as a melee weapon",
+    "modifiers": [
+      {
+        "item": "mutation-great-claw",
+        "source": "weapons"
+      }
+    ]
+  },
+  {
+    "id": "scorpion-tail",
+    "name": "Scorpion Tail",
+    "category": "mutations",
+    "ability_type": "mutation",
+    "description": "Counts as a melee weapon",
+    "modifiers": [
+      {
+        "item": "mutation-scorpion-tail",
+        "source": "weapons"
+      }
+    ]
+  },
+  {
+    "id": "bray-for-blood",
+    "name": "Bray for Blood",
+    "category": "beastmen-raiders",
+    "ability_type": "triple",
+    "description": "A fighter can use this ability after taking an enemy fighter out of action. Until the end of the battle round, each visible friendly fighter within 6” of this fighter may use the Onslaught ability without needing or using ability dice."
+  },
+  {
+    "id": "devolve",
+    "name": "Devolve",
+    "category": "beastmen-raiders",
+    "ability_type": "double",
+    "description": "Select a visible enemy fighter within 12” of this fighter. That fighter must take a bravery test. If it fails, that fighter makes a move action (you decide where it goes). When doing so, the fighter can move away from enemy fighters within 1” at the start of that move action.",
+    "magical": true
+  },
+  {
+    "id": "storm-call",
+    "name": "Storm Call",
+    "category": "beastmen-raiders",
+    "ability_type": "triple",
+    "description": "Until the end of the battle-round, friendly fighters within 6” of this fighter are considered to be in cover.",
+    "magical": true
+  },
+  {
+    "id": "bestial-surge",
+    "name": "Bestial Surge",
+    "category": "beastmen-raiders",
+    "ability_type": "triple",
+    "description": "Select up to (X/2) friendly fighters within 6” of this fighter. Each selected fighter makes a free move action, or a free attack action. Then, allocate (X/2) damage points to each selected fighter.",
+    "magical": true
+  },
+  {
+    "id": "no-horns",
+    "name": "No-horns",
+    "category": "beastmen-raiders",
     "ability_type": "trait",
-    "description": "Add 1 to this fighter's Armour characteristic."
+    "description": "This fighter can never be promoted to a `HERO`."
+  },
+  {
+    "id": "raider-ambush",
+    "name": "Raider Ambush",
+    "category": "beastmen-raiders",
+    "ability_type": "trait",
+    "description": "Add 1 to the move characteristic of this fighter in the battle round in which they are deployed to the battlefield.",
+    "faction_rule": true
+  },
+  {
+    "id": "strength-in-numbers",
+    "name": "Strength in numbers",
+    "category": "clan-eshin",
+    "ability_type": "trait",
+    "description": "When this fighter makes an attack action, if the target is flanked, this fighter’s weapons gain the \nPiercing 1 weapon rule.",
+    "faction_rule": true
+  },
+  {
+    "id": "slink-away",
+    "name": "Slink Away",
+    "category": "clan-eshin",
+    "ability_type": "double",
+    "description": "A fighter can only use this ability if they are within 1\" of an enemy fighter. This fighter makes a free Retreat action.",
+    "faction_rule": true
+  },
+  {
+    "id": "sudden-accusation",
+    "name": "Sudden Accusation",
+    "category": "witch-hunters",
+    "ability_type": "reaction",
+    "description": "A fighter can make this reaction when a visible friendly fighter is taken out of action by a visible enemy fighter. That enemy fighter is condemned. Then, increase Zeal by 1.",
+    "faction_rule": true
+  },
+  {
+    "id": "glorious-death",
+    "name": "Glorious Death",
+    "category": "possessed",
+    "ability_type": "reaction",
+    "description": "A fighter can make this reaction when they suffer enough damage to take them out of action, but before removing them from the battlefield. Add 1 Wyrd Dice to your saved Wyrd Dice.",
+    "faction_rule": true
+  },
+  {
+    "id": "fervent-prayer",
+    "name": "Fervent Prayer",
+    "category": "sisters-of-sigmar",
+    "ability_type": "trait",
+    "description": "Whenever this fighter makes the Wait action they may pray to Sigmar by taking a Bravery test. If it passes, add 1 Wyrd Dice to your saved Wyrd Dice.",
+    "faction_rule": true
+  },
+  {
+    "id": "gunsmith",
+    "name": "Gunsmith",
+    "category": "dwarf-treasure-hunters",
+    "ability_type": "trait",
+    "description": "While this fighter is in the warband, you may increase the range of all Dwarven Pistols by 3” and all Dwarven Handguns by 6”."
+  },
+  {
+    "id": "me-own-design",
+    "name": "Me own design!",
+    "category": "dwarf-treasure-hunters",
+    "ability_type": "double",
+    "description": "This fighter may immediately reload one of their equipped weapons with the Reload special rule."
+  },
+  {
+    "id": "settle-grudge",
+    "name": "Settle Grudge",
+    "category": "dwarf-treasure-hunters",
+    "ability_type": "double",
+    "description": "During this fighter’s next attack action, for each grudge token on the target fighter, you may add 1 to the damage points allocated by each hit and critical hit."
+  },
+  {
+    "id": "mine-by-right",
+    "name": "Mine by right",
+    "category": "dwarf-treasure-hunters",
+    "ability_type": "double",
+    "description": "Select an objective marker or treasure token on the battlefield. Until the end of the battle round, the first enemy fighter that ends a move within 1\" of that objective marker or picks up the token is assigned a grudge token."
+  },
+  {
+    "id": "over-me-dead-body",
+    "name": "Over me dead body",
+    "category": "dwarf-treasure-hunters",
+    "ability_type": "reaction",
+    "description": "A fighter can use this reaction after they are targeted by an attack action but before the hit rolls are made. Count up to two critical hits from that attack action as hits instead."
   }
 ]
