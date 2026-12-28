@@ -1714,6 +1714,18 @@ async function data_importAll(input){
       }
       return null;
     };
+    if(!confirm('This will replace all current data with the imported files. Continue?')) { input.value=''; return; }
+    await data_load(read);
+    showView('factions');
+    input.value='';
+  } catch(err) {
+    alert('Import failed: '+err.message);
+    input.value='';
+  }
+}
+
+// Replace all data with what read(...fileNames) returns, and save it
+async function data_load(read){
     const asArray = (data) => {
       if(Array.isArray(data)) return data;
       if(data && typeof data === 'object') return Object.values(data);
@@ -1737,7 +1749,6 @@ async function data_importAll(input){
         faction_ability_ids: normalizeTags(fi.faction_ability_ids),
       };
     };
-    if(!confirm('This will replace all current data with the imported files. Continue?')) { input.value=''; return; }
     factions    = asArray(await read('factions.json')) || factions;
     const importedFighters = asArray(await read('fighters.json', 'fighter-types.json'));
     fighters    = importedFighters ? importedFighters.map(normalizeFighter).filter(Boolean) : fighters;
@@ -1777,11 +1788,33 @@ async function data_importAll(input){
     }
     pinnedWeapons = new Set();
     persist();
-    showView('factions');
-    input.value='';
+    localStorage.setItem('wyrdforge_cp_fighter', JSON.stringify(COST_PROFILE));
+    localStorage.setItem('wyrdforge_fb',         JSON.stringify(FIGHTER_BASELINE));
+    localStorage.setItem('wyrdforge_cp_weapon',  JSON.stringify(WEAPON_COST_PROFILE));
+    localStorage.setItem('wyrdforge_wb_melee',   JSON.stringify(WEAPON_BASELINE_MELEE));
+    localStorage.setItem('wyrdforge_wb_ranged',  JSON.stringify(WEAPON_BASELINE_RANGED));
+    localStorage.setItem('wyrdforge_pinned_weapons', '[]');
+}
+
+// First visit: start with the game data that ships with the site.
+// Never runs once this browser has saved data. Opened as a local file,
+// browsers block the fetch, so the app starts empty and Import all works as usual.
+const STARTER_DATA = 'wyrdforge-2026-03-24/';
+const STARTER_FILES = ['factions.json','fighters.json','weapons.json','weapon-rules.json','items.json','abilities.json','keywords.json','cost-profiles.json'];
+async function data_loadStarter(){
+  if(localStorage.getItem('wyrdforge_factions')!==null || location.protocol==='file:') return;
+  try {
+    // Fetch everything before changing anything, so a failure can't leave half the data
+    const loaded = new Map(await Promise.all(STARTER_FILES.map(async name=>{
+      const res = await fetch(STARTER_DATA+name);
+      if(!res.ok) throw new Error(name+': '+res.status);
+      return [name, await res.json()];
+    })));
+    if(localStorage.getItem('wyrdforge_factions')!==null) return; // edited while loading
+    await data_load(async (...names)=>loaded.get(names.find(n=>loaded.has(n))) ?? null);
+    showView(document.querySelector('.view.active').id.replace('view-',''));
   } catch(err) {
-    alert('Import failed: '+err.message);
-    input.value='';
+    console.error('Could not load starter data:', err);
   }
 }
 
@@ -1804,6 +1837,7 @@ function toggleTheme(){
 }
 factions_render();
 lucide.createIcons();
+data_loadStarter();
 
 // Fighter tab switching
 function fighters_switchTab(name){
