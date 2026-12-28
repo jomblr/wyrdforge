@@ -1657,7 +1657,7 @@
     "limit": null
   },
   {
-    "id": "ranger",
+    "id": "dwarf-ranger",
     "name": "Ranger",
     "fighter_type": "regular",
     "description": "Dwarf Rangers are scouts and wilderness warriors who serve as the eyes and ears of most Dwarf settlements.",
