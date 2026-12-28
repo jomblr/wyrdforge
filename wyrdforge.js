@@ -1,65 +1,140 @@
 // ══════════════════════════════════════════
 // STATE
 // ══════════════════════════════════════════
-let factions = JSON.parse(localStorage.getItem('wyrdforge_factions') || '[]');
-let fighters  = JSON.parse(localStorage.getItem('wyrdforge_fighters') || '[]');
-let weapons   = JSON.parse(localStorage.getItem('wyrdforge_weapons')  || '[]');
-let weaponRules = JSON.parse(localStorage.getItem('wyrdforge_weapon_rules') || '[]');
-let items       = JSON.parse(localStorage.getItem('wyrdforge_items')        || '[]');
-let abilities   = JSON.parse(localStorage.getItem('wyrdforge_abilities')    || '[]');
-// One-time migration: old category values specialization / faction
-if(!localStorage.getItem('wyrdforge_abilities_cat_v2')){
-  abilities = abilities.map(a=>{
-    if(!a||typeof a!=='object') return a;
-    let c=a.category;
-    if(c==='specialization') c='strength';
-    if(c==='faction') c='unique';
-    return {...a, category:c};
-  });
-  localStorage.setItem('wyrdforge_abilities', JSON.stringify(abilities));
-  localStorage.setItem('wyrdforge_abilities_cat_v2','1');
-}
-let keywords    = JSON.parse(localStorage.getItem('wyrdforge_keywords') || '{"race":[],"archetype":[]}');
-if (!keywords || typeof keywords !== 'object' || Array.isArray(keywords)) keywords = {race:[],archetype:[]};
-if (!Array.isArray(keywords.race)) keywords.race = [];
-if (!Array.isArray(keywords.archetype)) keywords.archetype = [];
+// Mode: LOCAL (author, full CRUD + export) vs PUBLIC (add-only, canonical read-only).
+// Detected by hostname; ?mode=public forces public locally for testing.
+const _urlParams = new URLSearchParams(location.search);
+const IS_LOCAL  = _urlParams.get('mode')!=='public' && ['localhost','127.0.0.1',''].includes(location.hostname);
+const IS_PUBLIC = !IS_LOCAL;
+
+// Working arrays used throughout the app. In PUBLIC these hold canonical + user overlay (rebuilt at init).
+let factions=[], fighters=[], weapons=[], weaponRules=[], items=[], abilities=[];
+let keywords = {race:[], archetype:[]};
+
+// Metadata per entity kind: localStorage key, repo data filename, and accessors on the globals above.
+const KINDS = {
+  factions:    { ls:'wyrdforge_factions',     file:'factions.json',     get:()=>factions,    set:v=>{factions=v;} },
+  fighters:    { ls:'wyrdforge_fighters',     file:'fighters.json',     get:()=>fighters,    set:v=>{fighters=v;} },
+  weapons:     { ls:'wyrdforge_weapons',      file:'weapons.json',      get:()=>weapons,     set:v=>{weapons=v;} },
+  weaponRules: { ls:'wyrdforge_weapon_rules', file:'weapon-rules.json', get:()=>weaponRules, set:v=>{weaponRules=v;} },
+  items:       { ls:'wyrdforge_items',        file:'items.json',        get:()=>items,       set:v=>{items=v;} },
+  abilities:   { ls:'wyrdforge_abilities',    file:'abilities.json',    get:()=>abilities,   set:v=>{abilities=v;} },
+};
+// Canonical (repo) data in PUBLIC mode, and the id sets that mark rows as read-only.
+const canonical = {};
+const canonicalIds = { factions:new Set(), fighters:new Set(), weapons:new Set(), weaponRules:new Set(), items:new Set(), abilities:new Set() };
+/** True if the given row may be edited/deleted: always in local, only non-canonical rows in public. */
+function canEdit(kind, id){ return IS_LOCAL || !canonicalIds[kind].has(String(id)); }
 
 const _defaultCP = { base:40, move:15, fight:10, shoot:10, defense:10, health:10, bravery:10 };
 const _defaultWCP = { base:15, range:10, attacks:15, hit:10, crit:5 };
 const _defaultWB_melee  = { range:1, attacks:3, hit:2, crit:3 };
 const _defaultWB_ranged = { range:6, attacks:3, hit:2, crit:3 };
 const _defaultFB  = { move:5, fight:3, shoot:3, defense:3, health:8, bravery:5 };
-let COST_PROFILE          = {..._defaultCP,       ...JSON.parse(localStorage.getItem('wyrdforge_cp_fighter')||'{}')};
-let WEAPON_COST_PROFILE   = {..._defaultWCP,      ...JSON.parse(localStorage.getItem('wyrdforge_cp_weapon')||'{}')};
-let WEAPON_BASELINE_MELEE = {..._defaultWB_melee, ...JSON.parse(localStorage.getItem('wyrdforge_wb_melee')||'{}')};
-let WEAPON_BASELINE_RANGED= {..._defaultWB_ranged,...JSON.parse(localStorage.getItem('wyrdforge_wb_ranged')||'{}')};
-let FIGHTER_BASELINE      = {..._defaultFB,       ...JSON.parse(localStorage.getItem('wyrdforge_fb')||'{}')};
-
-// Migration: convert FIGHTER_BASELINE bravery from old 0-4 index to 2-6 dice face
-if(!localStorage.getItem('wyrdforge_v2_bravery')) {
-  if(typeof FIGHTER_BASELINE.bravery === 'number' && FIGHTER_BASELINE.bravery <= 4) FIGHTER_BASELINE.bravery = FIGHTER_BASELINE.bravery + 2;
-  localStorage.setItem('wyrdforge_fb', JSON.stringify(FIGHTER_BASELINE));
-  localStorage.setItem('wyrdforge_v2_bravery', '1');
-}
-// Migration: reset all fighter bravery to default 5 ("5+") since old values were unreliable
-if(!localStorage.getItem('wyrdforge_bravery_reset')) {
-  fighters = fighters.map(f => ({...f, bravery: 5}));
-  localStorage.setItem('wyrdforge_fighters', JSON.stringify(fighters));
-  localStorage.setItem('wyrdforge_bravery_reset', '1');
-}
-
+const _defaultKC = { HERO:5, LEADER:5, WIZARD:5, BEAST:-10 };
+// Recruitment cost adjustment per fighter keyword (race or archetype); editable in Settings
+let KEYWORD_COSTS = {..._defaultKC};
+let COST_PROFILE          = {..._defaultCP};
+let WEAPON_COST_PROFILE   = {..._defaultWCP};
+let WEAPON_BASELINE_MELEE = {..._defaultWB_melee};
+let WEAPON_BASELINE_RANGED= {..._defaultWB_ranged};
+let FIGHTER_BASELINE      = {..._defaultFB};
 // Keep a unified alias for code that doesn't need type distinction (overridden per-calculation)
 let WEAPON_BASELINE = WEAPON_BASELINE_MELEE;
 
 function toSlug(s) { return s.toLowerCase().trim().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,''); }
+
+/** Clean a keyword → cost map: uppercase keys, non-zero numbers only. */
+function normalizeKeywordCosts(kc){
+  const out={};
+  if(!kc || typeof kc!=='object' || Array.isArray(kc)) return out;
+  for(const k in kc){
+    const key=String(k).trim().toUpperCase(), v=Number(kc[k]);
+    if(key && v) out[key]=v;
+  }
+  return out;
+}
+function normalizeKeywords(kw){
+  if(!kw || typeof kw!=='object' || Array.isArray(kw)) return {race:[],archetype:[]};
+  return { race:Array.isArray(kw.race)?kw.race:[], archetype:Array.isArray(kw.archetype)?kw.archetype:[] };
+}
+function mergeKeywords(a,b){
+  a=normalizeKeywords(a); b=normalizeKeywords(b);
+  return { race:[...new Set([...a.race,...b.race])], archetype:[...new Set([...a.archetype,...b.archetype])] };
+}
+
+/** persist() saves the full set in local; in public it saves only the user-added (non-canonical) rows. */
 function persist() {
-  localStorage.setItem('wyrdforge_factions',     JSON.stringify(factions));
-  localStorage.setItem('wyrdforge_fighters',     JSON.stringify(fighters));
-  localStorage.setItem('wyrdforge_weapons',      JSON.stringify(weapons));
-  localStorage.setItem('wyrdforge_weapon_rules', JSON.stringify(weaponRules));
-  localStorage.setItem('wyrdforge_items',        JSON.stringify(items));
-  localStorage.setItem('wyrdforge_abilities',    JSON.stringify(abilities));
-  localStorage.setItem('wyrdforge_keywords',     JSON.stringify(keywords));
+  if(IS_LOCAL){
+    for(const k in KINDS) localStorage.setItem(KINDS[k].ls, JSON.stringify(KINDS[k].get()));
+    localStorage.setItem('wyrdforge_keywords', JSON.stringify(keywords));
+  } else {
+    for(const k in KINDS){
+      const ids=canonicalIds[k];
+      localStorage.setItem('wyrdforge_user_'+k, JSON.stringify(KINDS[k].get().filter(x=>!ids.has(String(x.id)))));
+    }
+    localStorage.setItem('wyrdforge_user_keywords', JSON.stringify(keywords));
+  }
+}
+function persistCostProfiles(){
+  localStorage.setItem('wyrdforge_cp_fighter', JSON.stringify(COST_PROFILE));
+  localStorage.setItem('wyrdforge_cp_weapon',  JSON.stringify(WEAPON_COST_PROFILE));
+  localStorage.setItem('wyrdforge_wb_melee',   JSON.stringify(WEAPON_BASELINE_MELEE));
+  localStorage.setItem('wyrdforge_wb_ranged',  JSON.stringify(WEAPON_BASELINE_RANGED));
+  localStorage.setItem('wyrdforge_fb',         JSON.stringify(FIGHTER_BASELINE));
+  localStorage.setItem('wyrdforge_keyword_costs', JSON.stringify(KEYWORD_COSTS));
+}
+
+// ── Repo data seeding ──────────────────────────────────────────────────────
+async function fetchDataFile(file){
+  try{
+    const r = await fetch('./data/'+file, {cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return await r.json();
+  } catch(e){
+    console.warn('WyrdForge: could not load data/'+file+' (this is expected on file://)', e);
+    return null;
+  }
+}
+async function seedFromRepo(){
+  const files=['factions.json','fighters.json','weapons.json','weapon-rules.json','items.json','abilities.json','keywords.json','cost-profiles.json'];
+  const [factionsD,fightersD,weaponsD,wrD,itemsD,abilitiesD,keywordsD,cpD] = await Promise.all(files.map(fetchDataFile));
+  return {factions:factionsD,fighters:fightersD,weapons:weaponsD,weaponRules:wrD,items:itemsD,abilities:abilitiesD,keywords:keywordsD,costProfiles:cpD};
+}
+function normalizeSeededAbilities(list){
+  return (list||[]).map(a=>{
+    if(!a||typeof a!=='object') return a;
+    let c=a.category;
+    if(c==='specialization') c='strength';
+    if(c==='faction') c='unique';
+    return {...a, category:c};
+  });
+}
+function normalizeSeededFighters(list){
+  return (list||[]).map(f=> (f&&typeof f==='object') ? {fighter_type:f.fighter_type||'regular', ...f} : f);
+}
+/** Apply a cost-profiles.json object (same shape as the export) into the live profile globals. */
+function applyCostProfilesFromFile(cp){
+  if(!cp) return;
+  if(cp.fighter){
+    COST_PROFILE   = {..._defaultCP, base:cp.fighter.base_cost ?? _defaultCP.base, ...(cp.fighter.costs||{})};
+    FIGHTER_BASELINE = {..._defaultFB, ...(cp.fighter.baselines||{})};
+    if(cp.fighter.keyword_costs) KEYWORD_COSTS = normalizeKeywordCosts(cp.fighter.keyword_costs);
+  }
+  if(cp.weapon){
+    WEAPON_COST_PROFILE   = {..._defaultWCP, base:cp.weapon.base_cost ?? _defaultWCP.base, ...(cp.weapon.costs||{})};
+    WEAPON_BASELINE_MELEE = {..._defaultWB_melee,  ...(cp.weapon.baselines_melee||{})};
+    WEAPON_BASELINE_RANGED= {..._defaultWB_ranged, ...(cp.weapon.baselines_ranged||{})};
+  }
+  WEAPON_BASELINE = WEAPON_BASELINE_MELEE;
+}
+/** PUBLIC only: recompose the working arrays from canonical data + the user overlay in localStorage. */
+function rebuild(){
+  if(IS_LOCAL) return;
+  for(const k in KINDS){
+    const user=JSON.parse(localStorage.getItem('wyrdforge_user_'+k)||'[]');
+    KINDS[k].set([...(canonical[k]||[]), ...user]);
+  }
 }
 
 // ══════════════════════════════════════════
@@ -74,14 +149,13 @@ function showView(name) {
     if(navName===name) n.classList.add('active');
   });
   closeAllPanels();
-  if(name!=='weapons') mh_reset();
   if(name==='fighters'){ fighters_populateFactionFilter(); fighters_render(); }
   if(name==='factions') factions_render();
   if(name==='weapons')  weapons_render();
   if(name==='weapon-rules') wr_render();
   if(name==='items') items_render();
   if(name==='abilities'){ abilities_populateCategoryFilter(); abilities_render(); }
-  if(name==='cost-profiles') cp_load();
+  if(name==='settings') cp_load();
 }
 function closeAllPanels() {
   document.getElementById('overlay').classList.remove('open');
@@ -93,6 +167,16 @@ function closeAllPanels() {
   document.getElementById('abilities-panel').classList.remove('open');
 }
 document.getElementById('overlay').addEventListener('click', closeAllPanels);
+
+/** Toggle a panel between editable and read-only (view) mode. Disables inputs and hides the save footer. */
+function panel_setReadonly(panelId, ro){
+  const panel=document.getElementById(panelId);
+  if(!panel) return;
+  panel.classList.toggle('readonly', !!ro);
+  panel.querySelectorAll('.panel-body input, .panel-body select, .panel-body textarea, .panel-body button').forEach(el=>{ el.disabled=!!ro; });
+  const footer=panel.querySelector('.panel-footer');
+  if(footer) footer.style.display = ro ? 'none' : '';
+}
 document.querySelectorAll('.nav-item')[0].classList.add('active');
 
 // ══════════════════════════════════════════
@@ -117,12 +201,12 @@ function factions_renderAbilityTags(){
 }
 function factions_removeAbilityTag(idx){
   f_abilityIds.splice(idx,1);
-  factions_renderAbilityTags(); factions_scheduleSave();
+  factions_renderAbilityTags();
 }
 function factions_abilityKeydown(e){
   if(e.key==='Backspace'&&!e.target.value&&f_abilityIds.length){
     f_abilityIds.pop();
-    factions_renderAbilityTags(); factions_scheduleSave();
+    factions_renderAbilityTags();
   }
 }
 function factions_abilityAutocomplete(input){
@@ -147,37 +231,40 @@ function factions_selectAbility(id){
   if(!f_abilityIds.includes(id)) f_abilityIds.push(id);
   factions_renderAbilityTags();
   document.getElementById('f-ability-input').value='';
-  factions_hideAbilityAc(); factions_scheduleSave();
+  factions_hideAbilityAc();
 }
 function factions_hideAbilityAc(){
   const ac=document.getElementById('f-ability-ac');
   if(ac) ac.style.display='none';
 }
 
+const FACTION_STATUS_LABELS={ core:'Core', playtest:'Playtest', homebrew:'Homebrew' };
 function factions_render() {
   const tbody = document.getElementById('factions-tbody');
   if(!factions.length){
-    tbody.innerHTML=`<tr><td colspan="4"><div class="empty-state"><span style="font-size:24px">⚑</span><p>No factions yet. Add one to get started.</p></div></td></tr>`;
+    tbody.innerHTML=`<tr><td colspan="5"><div class="empty-state"><span style="font-size:24px">⚑</span><p>No factions yet. Add one to get started.</p></div></td></tr>`;
     return;
   }
   tbody.innerHTML=sortedList(factions,'factions').map(f=>{
     const fighterCount = fighters.filter(fi=>fi.faction===f.id).length;
     const equip = f.equipment||{};
     const weaponCount = Object.values(equip).filter(v=>v==='all'||v==='hero').length;
+    const ro = IS_PUBLIC && canonicalIds.factions.has(String(f.id));
     return `<tr>
       <td>
         <div class="fighter-name faction-open-link" data-id="${f.id}" style="cursor:pointer">${f.name||'Untitled'}</div>
         <div class="fighter-id">${f.id||'—'}</div>
       </td>
+      <td style="font-size:12px;color:var(--text-muted)">${FACTION_STATUS_LABELS[f.status]||FACTION_STATUS_LABELS.core}</td>
       <td><span class="count${!fighterCount?' zero':''}">${fighterCount||'○'}</span></td>
       <td><span class="count${!weaponCount?' zero':''}">${weaponCount||'○'}</span></td>
-      <td><div class="row-actions">
+      <td><div class="row-actions">${ro?'':`
         <button class="icon-btn faction-open-link" data-id="${f.id}" title="Edit">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" pointer-events="none"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
         </button>
         <button class="icon-btn danger faction-delete-btn" data-id="${f.id}" title="Delete">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" pointer-events="none"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-        </button>
+        </button>`}
       </div></td>
     </tr>`;
   }).join('');
@@ -186,15 +273,18 @@ function factions_render() {
 // Event delegation for factions table
 document.getElementById('factions-tbody').addEventListener('click', e => {
   const openEl = e.target.closest('.faction-open-link');
-  if(openEl){ factions_edit(openEl.dataset.id); return; }
+  if(openEl){ const id=openEl.dataset.id; factions_openPanel(factions.find(f=>f.id===id), !canEdit('factions',id)); return; }
   const delEl = e.target.closest('.faction-delete-btn');
   if(delEl) factions_delete(delEl.dataset.id);
 });
 
-function factions_openPanel(faction) {
+function factions_openPanel(faction, readOnly=false) {
   f_editingId = faction?.id||null;
   document.getElementById('f-name').value         = faction?.name||'';
   document.getElementById('f-id').value           = faction?.id||'';
+  document.getElementById('f-keyword').value      = faction?.warband_keyword||'';
+  document.getElementById('f-status').value       = FACTION_STATUS_LABELS[faction?.status] ? faction.status : 'core';
+  document.getElementById('f-exclude').checked    = faction?.exclude==='yes';
   document.getElementById('f-desc').value         = faction?.description||'';
   document.getElementById('f-warband-size').value = faction?.warband_size ?? '';
   document.getElementById('f-rules').value        = faction?.special_rules||'';
@@ -206,7 +296,8 @@ function factions_openPanel(faction) {
   factions_switchTab('information');
   document.getElementById('overlay').classList.add('open');
   document.getElementById('faction-panel').classList.add('open');
-  setTimeout(()=>document.getElementById('f-name').focus(),250);
+  panel_setReadonly('faction-panel', readOnly);
+  if(!readOnly) setTimeout(()=>document.getElementById('f-name').focus(),250);
 }
 function factions_renderFightersTab(factionId){
   const list = fighters.filter(f=>f.faction===factionId);
@@ -232,9 +323,16 @@ function factions_viewFighter(fighterId){
   }, 280);
 }
 function factions_edit(id){ factions_openPanel(factions.find(f=>f.id===id)); }
+function factions_newAbility(){
+  if(f_saveTimer){ clearTimeout(f_saveTimer); f_saveTimer=null; }
+  factions_save();
+  const fid=f_editingId;
+  if(!fid) return;
+  showView('abilities');
+  setTimeout(()=>{ abilities_openPanel({category: fid}); }, 280);
+}
 function factions_onNameInput(val){
   if(!f_editingId) document.getElementById('f-id').value=toSlug(val);
-  factions_scheduleSave();
 }
 function factions_switchTab(name){
   document.querySelectorAll('#faction-panel .tab-content').forEach(t=>t.classList.remove('active'));
@@ -260,20 +358,24 @@ function factions_renderEquipmentTab(factionId){
   const alpha = (a,b) => (a.name||'').localeCompare(b.name||'');
   const meleeWeapons   = weapons.filter(w=>w.type==='melee').sort(alpha);
   const naturalWeapons = weapons.filter(w=>w.type==='natural').sort(alpha);
+  const mutatedWeapons = weapons.filter(w=>w.type==='mutated').sort(alpha);
   const rangedWeapons  = weapons.filter(w=>w.type==='ranged').sort(alpha);
-  const armourItems   = items.filter(i=>i.type==='armour').sort(alpha);
+  const factionItems  = items.filter(i=>!i.faction||i.faction===factionId);
+  const armourItems   = factionItems.filter(i=>i.type==='armour').sort(alpha);
+  const miscItems     = factionItems.filter(i=>i.type==='miscellaneous').sort(alpha);
+  const singleUseItems= factionItems.filter(i=>i.type==='single-use').sort(alpha);
 
-  if(!meleeWeapons.length && !naturalWeapons.length && !rangedWeapons.length && !armourItems.length){
-    el.innerHTML=`<div class="tab-empty">No weapons or armour items yet.<br>Add weapons in the Weapons section or armour in the Items section.</div>`;
+  if(!meleeWeapons.length && !naturalWeapons.length && !mutatedWeapons.length && !rangedWeapons.length && !armourItems.length && !miscItems.length && !singleUseItems.length){
+    el.innerHTML=`<div class="tab-empty">No weapons or items yet.<br>Add weapons in the Weapons section or items in the Items section.</div>`;
     return;
   }
 
-  const makeRow = (key, name, iconName, state) => {
+  const makeRow = (key, name, iconName, state, uniqueTag) => {
     const stateClass = state==='all'?'state-all': state==='hero'?'state-hero':'';
     const stateLabel = state==='all'?'All fighters': state==='hero'?'HERO only':'Not available';
     return `<div class="equip-item ${stateClass}" onclick="factions_cycleEquip('${factionId}','${key}')">
       <span class="equip-item-icon"><i data-lucide="${iconName}" style="width:16px;height:16px;pointer-events:none"></i></span>
-      <span class="equip-item-name">${name}</span>
+      <span class="equip-item-name">${name}${uniqueTag||''}</span>
       <span class="equip-item-status">${stateLabel}</span>
     </div>`;
   };
@@ -287,19 +389,32 @@ function factions_renderEquipmentTab(factionId){
     html += `<div class="equip-section-label">Natural</div>`;
     html += naturalWeapons.map(w=>makeRow(w.id, w.name||'Untitled', 'feather', equip[w.id]||'none')).join('');
   }
+  if(mutatedWeapons.length){
+    html += `<div class="equip-section-label">Mutated</div>`;
+    html += mutatedWeapons.map(w=>makeRow(w.id, w.name||'Untitled', 'dna', equip[w.id]||'none')).join('');
+  }
   if(rangedWeapons.length){
     html += `<div class="equip-section-label">Ranged</div>`;
     html += rangedWeapons.map(w=>makeRow(w.id, w.name||'Untitled', 'bow-arrow', equip[w.id]||'none')).join('');
   }
   if(armourItems.length){
     html += `<div class="equip-section-label">Armour</div>`;
-    html += armourItems.map(it=>makeRow('item:'+it.id, it.name||'Untitled', 'shield', equip['item:'+it.id]||'none')).join('');
+    html += armourItems.map(it=>makeRow('item:'+it.id, it.name||'Untitled', 'shield', equip['item:'+it.id]||'none', (it.faction?' <span style="font-size:9px;font-weight:600;letter-spacing:0.04em;opacity:0.6">UNIQUE</span>':''))).join('');
+  }
+  if(miscItems.length){
+    html += `<div class="equip-section-label">Miscellaneous</div>`;
+    html += miscItems.map(it=>makeRow('item:'+it.id, it.name||'Untitled', 'package', equip['item:'+it.id]||'none', (it.faction?' <span style="font-size:9px;font-weight:600;letter-spacing:0.04em;opacity:0.6">UNIQUE</span>':''))).join('');
+  }
+  if(singleUseItems.length){
+    html += `<div class="equip-section-label">Single-Use</div>`;
+    html += singleUseItems.map(it=>makeRow('item:'+it.id, it.name||'Untitled', 'flask-conical', equip['item:'+it.id]||'none', (it.faction?' <span style="font-size:9px;font-weight:600;letter-spacing:0.04em;opacity:0.6">UNIQUE</span>':''))).join('');
   }
   el.innerHTML = html;
   lucide.createIcons({nodes: el.querySelectorAll('[data-lucide]')});
 }
 
 function factions_cycleEquip(factionId, weaponId){
+  if(!canEdit('factions', factionId)) return;
   const idx = factions.findIndex(f=>f.id===factionId);
   if(idx===-1) return;
   if(!factions[idx].equipment) factions[idx].equipment={};
@@ -314,11 +429,15 @@ function factions_cycleEquip(factionId, weaponId){
 
 function factions_scheduleSave(){ clearTimeout(f_saveTimer); f_saveTimer=setTimeout(factions_save,300); }
 function factions_save(){
+  if(f_editingId && !canEdit('factions', f_editingId)) return;
   const name=document.getElementById('f-name').value.trim();
   const id=document.getElementById('f-id').value.trim()||toSlug(name)||'untitled-'+Date.now();
   if(!name&&!id) return;
   const wbSize = parseInt(document.getElementById('f-warband-size').value);
-  const data={id,name,description:document.getElementById('f-desc').value,warband_size:isNaN(wbSize)||wbSize<1?null:wbSize,special_rules:document.getElementById('f-rules').value,faction_ability_ids:[...f_abilityIds],fighters:[],weapons:[],equipment:{}};
+  const keyword = document.getElementById('f-keyword').value.trim();
+  const data={id,name,status:document.getElementById('f-status').value,exclude:document.getElementById('f-exclude').checked?'yes':'no',description:document.getElementById('f-desc').value,warband_size:isNaN(wbSize)||wbSize<1?null:wbSize,special_rules:document.getElementById('f-rules').value,faction_ability_ids:[...f_abilityIds],fighters:[],weapons:[],equipment:{}};
+  // Same field the wyrdcry site reads; only stored when it differs from the name.
+  if(keyword) data.warband_keyword=keyword;
   if(f_editingId){
     const idx=factions.findIndex(f=>f.id===f_editingId);
     if(idx!==-1){data.fighters=factions[idx].fighters||[];data.weapons=factions[idx].weapons||[];data.equipment=factions[idx].equipment||{};factions[idx]=data;}
@@ -328,6 +447,7 @@ function factions_save(){
   ind.textContent='✓ Saved'; setTimeout(()=>ind.textContent='',2000);
 }
 function factions_delete(id){
+  if(!canEdit('factions', id)) return;
   if(!confirm('Delete this faction?')) return;
   factions=factions.filter(f=>f.id!==id); persist(); factions_render();
 }
@@ -339,19 +459,22 @@ function factions_export(){
 // ══════════════════════════════════════════
 // FIGHTERS
 // ══════════════════════════════════════════
-let fi_editingId=null, fi_saveTimer=null;
+let fi_editingId=null, fi_saveTimer=null, fi_idTouched=false;
 let fi_stats={move:5,fight:3,shoot:3,defense:3,health:10,bravery:5};
-let fi_raceTags=[], fi_kwTags=[], fi_power=0;
-let fi_factionAbilityIds=[];
+let fi_raceTags=[], fi_kwTags=[], fi_recruitableTags=[], fi_power=0;
+let fi_factionAbilityIds=[], fi_optionalAbilityIds=[];
 let fi_limit=null; // null = unlimited, number = max per roster
+let fi_defaultEquipment=[]; // array of "weapon:id" or "item:id" strings
+let fi_fighterType='regular';
+let fi_hiredCost=0;
 
-const STAT_LIMITS={move:[1,20],fight:[1,10],shoot:[1,10],defense:[1,10],health:[2,30],bravery:[2,6]};
+const STAT_LIMITS={move:[1,20],fight:[1,10],shoot:[1,10],defense:[0,10],health:[2,30],bravery:[2,6]};
 
 function stepStat(stat,dir){
   const [min,max]=STAT_LIMITS[stat];
   const step = stat==='health' ? 2 : 1;
   fi_stats[stat]=Math.max(min,Math.min(max,fi_stats[stat]+dir*step));
-  renderStats(); fighters_updateCost(); fighters_scheduleSave();
+  renderStats(); fighters_updateCost();
 }
 function renderStats(){
   document.getElementById('stat-move').textContent    = fi_stats.move+'"';
@@ -373,6 +496,9 @@ function calcCost(){
   // bravery: lower index = better = more expensive. baseline index 3 (5+). negative delta = cheaper.
   const braveryDelta = BASELINE.bravery - fi_stats.bravery; // positive when fighter is better than baseline
 
+  const costedKw = [...fi_raceTags, ...fi_kwTags].filter(k=>KEYWORD_COSTS[k]);
+  const keywordCost = costedKw.reduce((s,k)=>s+KEYWORD_COSTS[k],0);
+
   const rows=[
     {label:'Base cost',                                        value:COST_PROFILE.base},
     {label:`Move (${fi_stats.move}", base ${BASELINE.move}")`, value:moveDelta    * COST_PROFILE.move},
@@ -382,11 +508,13 @@ function calcCost(){
     {label:`Health (${fi_stats.health}, base ${BASELINE.health})`,    value:(healthDelta/2)*COST_PROFILE.health},
     {label:`Bravery (${fi_stats.bravery}+, base ${BASELINE.bravery}+)`, value:braveryDelta*COST_PROFILE.bravery},
     {label:'Power level adjustment',                           value:fi_power},
+    {label:costedKw.length?`Keywords (${costedKw.join(', ')})`:'Keywords', value:keywordCost},
   ];
   const total=Math.max(0,rows.reduce((s,r)=>s+r.value,0));
   return {rows,total};
 }
 function fighters_updateCost(){
+  if(fi_fighterType==='hired-sword') return;
   const {rows,total}=calcCost();
   document.getElementById('cost-total-label').textContent=`Recruitment Cost: ${total}gc`;
   document.getElementById('cost-breakdown').innerHTML=
@@ -396,7 +524,7 @@ function fighters_updateCost(){
 function fighters_onPowerChange(val){
   fi_power=Math.round(parseInt(val)/5)*5;
   document.getElementById('pl-badge').textContent=(fi_power>=0?'+':'')+fi_power;
-  fighters_updateCost(); fighters_scheduleSave();
+  fighters_updateCost();
 }
 
 // TAG INPUTS
@@ -418,7 +546,8 @@ function renderTags(type){
 }
 function removeTag(type,idx){
   if(type==='race') fi_raceTags.splice(idx,1); else fi_kwTags.splice(idx,1);
-  renderTags(type); fighters_scheduleSave();
+  renderTags(type);
+  fighters_updateCost();
 }
 function fighters_tagKeydown(e,type){
   if(e.key==='Enter'||e.key===','){
@@ -427,13 +556,13 @@ function fighters_tagKeydown(e,type){
     if(!val) return;
     if(type==='race'&&!fi_raceTags.includes(val)) fi_raceTags.push(val);
     else if(type!=='race'&&!fi_kwTags.includes(val)) fi_kwTags.push(val);
-    e.target.value=''; renderTags(type); hideAutocomplete(type); fighters_scheduleSave();
+    e.target.value=''; renderTags(type); hideAutocomplete(type);
     try{ addKnownKeyword(type==='race'?'race':'archetype', val); }catch(_){}
+    fighters_updateCost();
   }
   if(e.key==='Backspace'&&!e.target.value){
-    if(type==='race'&&fi_raceTags.length){fi_raceTags.pop();renderTags(type);}
-    if(type==='kw'  &&fi_kwTags.length)  {fi_kwTags.pop();  renderTags(type);}
-    fighters_scheduleSave();
+    if(type==='race'&&fi_raceTags.length){fi_raceTags.pop();renderTags(type);fighters_updateCost();}
+    if(type==='kw'  &&fi_kwTags.length)  {fi_kwTags.pop();  renderTags(type);fighters_updateCost();}
   }
 }
 function fighters_tagAutocomplete(input,type){
@@ -450,7 +579,7 @@ function fighters_tagAutocomplete(input,type){
 function selectAutocomplete(type,val){
   if(type==='race'){if(!fi_raceTags.includes(val))fi_raceTags.push(val);renderTags('race');document.getElementById('race-input').value='';hideAutocomplete('race');}
   else             {if(!fi_kwTags.includes(val))  fi_kwTags.push(val);  renderTags('kw');  document.getElementById('kw-input').value='';  hideAutocomplete('kw');}
-  fighters_scheduleSave();
+  fighters_updateCost();
 }
 function hideAutocomplete(type){ document.getElementById(type==='race'?'race-ac':'kw-ac').style.display='none'; }
 function addKnownKeyword(cat,val){ if(!keywords[cat].includes(val)){keywords[cat].push(val);persist();} }
@@ -471,93 +600,187 @@ function fighters_populateFactionSelect(curVal){
     factions.map(f=>`<option value="${f.id}"${curVal===f.id?' selected':''}>${f.name}</option>`).join('');
 }
 
-function fighters_populateNaturalWeaponSelect(curVal){
-  const sel=document.getElementById('fi-natural-weapon');
-  if(!sel) return;
-  const nats=weapons.filter(w=>w.type==='natural').sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-  const esc=(s)=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-  sel.innerHTML='<option value="">— None —</option>'+
-    nats.map(w=>`<option value="${esc(w.id)}"${String(curVal)===String(w.id)?' selected':''}>${esc(w.name||w.id)}</option>`).join('');
-  if(curVal && !nats.some(w=>String(w.id)===String(curVal))){
-    const o=document.createElement('option');
-    o.value=curVal;
-    o.textContent=curVal+' (missing)';
-    o.selected=true;
-    sel.appendChild(o);
+function fighters_defaultEquipLabel(prefixedId){
+  if(prefixedId.startsWith('weapon:')){
+    const w=weapons.find(w=>w.id===prefixedId.slice(7));
+    return w?`[Weapon] ${w.name||w.id}`:prefixedId;
   }
+  if(prefixedId.startsWith('item:')){
+    const it=items.find(i=>i.id===prefixedId.slice(5));
+    return it?`[Item] ${it.name||it.id}`:prefixedId;
+  }
+  return prefixedId;
 }
-
-/** Abilities whose category equals this faction id (from Abilities page) */
-function fighters_factionAbilitiesForFaction(factionId){
-  if(!factionId) return [];
-  const fid=String(factionId);
-  return abilities.filter(a=>String(a.category)===fid).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-}
-
-function fighters_renderAbilityTags(){
-  const wrap=document.getElementById('ability-wrap');
+function fighters_renderDefaultEquipTags(){
+  const wrap=document.getElementById('default-equip-wrap');
   if(!wrap) return;
-  const hint=document.getElementById('fi-faction-abilities-hint');
-  const factionId=document.getElementById('fi-faction')?.value||'';
-  const list=fighters_factionAbilitiesForFaction(factionId);
-  const validIds=new Set(list.map(a=>String(a.id)));
-  fi_factionAbilityIds=fi_factionAbilityIds.filter(id=>validIds.has(String(id)));
-  if(hint){
-    if(!factionId) hint.textContent='Select a faction above to list abilities whose category matches that faction.';
-    else if(!list.length) hint.textContent='No abilities use this faction as their category yet. Add them on the Abilities page.';
-    else hint.textContent='Abilities from the Abilities page whose category matches this fighter\'s faction.';
-  }
   Array.from(wrap.querySelectorAll('.tag')).forEach(t=>t.remove());
   const anchor=wrap.lastElementChild;
-  fi_factionAbilityIds.forEach((id,i)=>{
+  fi_defaultEquipment.forEach((pid,i)=>{
+    const span=document.createElement('span');
+    span.className='tag';
+    span.innerHTML=`${fighters_defaultEquipLabel(pid)}<button class="tag-remove" onmousedown="event.preventDefault();fighters_removeDefaultEquip(${i})">✕</button>`;
+    wrap.insertBefore(span,anchor);
+  });
+}
+function fighters_removeDefaultEquip(idx){
+  fi_defaultEquipment.splice(idx,1);
+  fighters_renderDefaultEquipTags();
+}
+function fighters_defaultEquipKeydown(e){
+  if(e.key==='Backspace'&&!e.target.value&&fi_defaultEquipment.length){
+    fi_defaultEquipment.pop();
+    fighters_renderDefaultEquipTags();
+  }
+}
+function fighters_defaultEquipAutocomplete(input){
+  const val=input.value.trim().toLowerCase();
+  const allOptions=[
+    ...weapons.sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(w=>({pid:`weapon:${w.id}`,label:`[Weapon] ${w.name||w.id}`})),
+    ...items.filter(it=>!it.faction||it.faction===document.getElementById('fi-faction')?.value).sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(it=>({pid:`item:${it.id}`,label:`[Item] ${it.name||it.id}`})),
+  ].filter(x=>!fi_defaultEquipment.includes(x.pid)&&(!val||x.label.toLowerCase().includes(val)));
+  const ac=document.getElementById('default-equip-ac');
+  if(!allOptions.length){ac.style.display='none';return;}
+  ac.style.display='block';
+  ac.innerHTML=allOptions.map(x=>`<div class="autocomplete-item" onmousedown="fighters_selectDefaultEquip('${x.pid}')">${x.label}</div>`).join('');
+  ac.classList.toggle('drop-up',window.innerHeight-input.getBoundingClientRect().bottom<160);
+}
+function fighters_selectDefaultEquip(pid){
+  if(!fi_defaultEquipment.includes(pid)) fi_defaultEquipment.push(pid);
+  fighters_renderDefaultEquipTags();
+  document.getElementById('default-equip-input').value='';
+  fighters_hideDefaultEquipAc();
+}
+function fighters_hideDefaultEquipAc(){
+  const ac=document.getElementById('default-equip-ac');
+  if(ac) ac.style.display='none';
+}
+
+function fighters_onFighterTypeChange(){
+  fi_fighterType=document.getElementById('fi-fighter-type').value;
+  const isHired=fi_fighterType==='hired-sword';
+  document.getElementById('fi-regular-fields').style.display=isHired?'none':'';
+  document.getElementById('fi-hired-cost-wrap').style.display=isHired?'':'none';
+  document.getElementById('fi-recruitable-wrap').style.display=isHired?'':'none';
+}
+
+function fighters_renderRecruitableTags(){
+  const wrap=document.getElementById('recruitable-wrap');
+  if(!wrap) return;
+  Array.from(wrap.querySelectorAll('.tag')).forEach(t=>t.remove());
+  const anchor=wrap.lastElementChild;
+  fi_recruitableTags.forEach((id,i)=>{
+    const name=factions.find(f=>f.id===id)?.name||id;
+    const span=document.createElement('span');
+    span.className='tag';
+    span.innerHTML=`${name}<button class="tag-remove" onmousedown="event.preventDefault();fighters_removeRecruitableTag(${i})">✕</button>`;
+    wrap.insertBefore(span,anchor);
+  });
+}
+function fighters_removeRecruitableTag(idx){
+  fi_recruitableTags.splice(idx,1);
+  fighters_renderRecruitableTags();
+}
+function fighters_recruitableKeydown(e){
+  if(e.key==='Backspace'&&!e.target.value&&fi_recruitableTags.length){
+    fi_recruitableTags.pop();
+    fighters_renderRecruitableTags();
+  }
+}
+function fighters_recruitableAutocomplete(input){
+  const val=input.value.trim().toLowerCase();
+  const matches=factions.filter(f=>!fi_recruitableTags.includes(f.id)&&(!val||f.name.toLowerCase().includes(val)));
+  const ac=document.getElementById('recruitable-ac');
+  if(!matches.length){ac.style.display='none';return;}
+  ac.style.display='block';
+  ac.innerHTML=matches.map(f=>`<div class="autocomplete-item" onmousedown="fighters_selectRecruitable('${f.id}')">${f.name}</div>`).join('');
+  ac.classList.toggle('drop-up',window.innerHeight-input.getBoundingClientRect().bottom<160);
+}
+function fighters_selectRecruitable(id){
+  if(!fi_recruitableTags.includes(id)) fi_recruitableTags.push(id);
+  fighters_renderRecruitableTags();
+  document.getElementById('recruitable-input').value='';
+  document.getElementById('recruitable-ac').style.display='none';
+}
+function fighters_onHiredCostChange(val){
+  fi_hiredCost=Math.max(0,parseInt(val)||0);
+}
+
+/** Abilities whose category equals this faction id, plus all universal abilities */
+function fighters_factionAbilitiesForFaction(factionId){
+  const fid=factionId?String(factionId):null;
+  return abilities
+    .filter(a=>String(a.category)==='unique'||(fid&&String(a.category)===fid))
+    .sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+}
+
+// The two ability tag fields on the Abilities tab: the fighter's own abilities, and the optional
+// abilities the player picks from when recruiting (e.g. a wizard's spells). `which` selects one.
+const FI_ABILITY_FIELDS = {
+  fixed:    { wrap:'ability-wrap',     input:'ability-input',     ac:'ability-ac' },
+  optional: { wrap:'opt-ability-wrap', input:'opt-ability-input', ac:'opt-ability-ac' },
+};
+function fighters_abilityIds(which){ return which==='optional' ? fi_optionalAbilityIds : fi_factionAbilityIds; }
+
+function fighters_renderAbilityTags(which){
+  if(!which){ fighters_renderAbilityTags('fixed'); fighters_renderAbilityTags('optional'); return; }
+  const cfg=FI_ABILITY_FIELDS[which];
+  const wrap=document.getElementById(cfg.wrap);
+  if(!wrap) return;
+  const hint=document.getElementById('fi-faction-abilities-hint');
+  if(hint) hint.textContent='All special rules are available.';
+  Array.from(wrap.querySelectorAll('.tag')).forEach(t=>t.remove());
+  const anchor=wrap.lastElementChild;
+  fighters_abilityIds(which).forEach((id,i)=>{
     const ab=abilities.find(a=>String(a.id)===String(id));
     const typStr=ab&&ABILITY_TYPES[ab.ability_type]?`[${ABILITY_TYPES[ab.ability_type]}] `:'';
     const name=ab?(typStr+(ab.name||id)):id;
     const span=document.createElement('span');
     span.className='tag';
-    span.innerHTML=`${name}<button class="tag-remove" onmousedown="event.preventDefault();fighters_removeAbilityTag(${i})">✕</button>`;
+    span.innerHTML=`${name}<button class="tag-remove" onmousedown="event.preventDefault();fighters_removeAbilityTag(${i},'${which}')">✕</button>`;
     wrap.insertBefore(span,anchor);
   });
-  const input=document.getElementById('ability-input');
-  if(input) input.disabled=!factionId;
+  const input=document.getElementById(cfg.input);
+  if(input) input.disabled=false;
 }
-function fighters_removeAbilityTag(idx){
-  fi_factionAbilityIds.splice(idx,1);
-  fighters_renderAbilityTags(); fighters_scheduleSave();
+function fighters_removeAbilityTag(idx, which='fixed'){
+  fighters_abilityIds(which).splice(idx,1);
+  fighters_renderAbilityTags(which);
 }
-function fighters_abilityKeydown(e){
-  if(e.key==='Backspace'&&!e.target.value&&fi_factionAbilityIds.length){
-    fi_factionAbilityIds.pop();
-    fighters_renderAbilityTags(); fighters_scheduleSave();
+function fighters_abilityKeydown(e, which='fixed'){
+  const ids=fighters_abilityIds(which);
+  if(e.key==='Backspace'&&!e.target.value&&ids.length){
+    ids.pop();
+    fighters_renderAbilityTags(which);
   }
 }
-function fighters_abilityAutocomplete(input){
+function fighters_abilityAutocomplete(input, which='fixed'){
   const val=input.value.trim().toLowerCase();
-  const factionId=document.getElementById('fi-faction')?.value||'';
-  if(!factionId){document.getElementById('ability-ac').style.display='none';return;}
-  const list=fighters_factionAbilitiesForFaction(factionId);
+  const list=[...abilities].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const ids=fighters_abilityIds(which);
   const matches=list.filter(a=>{
-    if(fi_factionAbilityIds.includes(a.id)) return false;
+    if(ids.includes(a.id)) return false;
     return !val||(a.name||'').toLowerCase().includes(val);
   });
-  const ac=document.getElementById('ability-ac');
+  const ac=document.getElementById(FI_ABILITY_FIELDS[which].ac);
   if(!matches.length){ac.style.display='none';return;}
   ac.style.display='block';
   ac.innerHTML=matches.map(a=>{
     const typStr=ABILITY_TYPES[a.ability_type]||a.ability_type||'';
     const display=(typStr?`[${typStr}] `:'')+(a.name||a.id);
-    return `<div class="autocomplete-item" onmousedown="fighters_selectAbility('${a.id}')">${display}</div>`;
+    return `<div class="autocomplete-item" onmousedown="fighters_selectAbility('${a.id}','${which}')">${display}</div>`;
   }).join('');
   ac.classList.toggle('drop-up',window.innerHeight-input.getBoundingClientRect().bottom<160);
 }
-function fighters_selectAbility(id){
-  if(!fi_factionAbilityIds.includes(id)) fi_factionAbilityIds.push(id);
-  fighters_renderAbilityTags();
-  document.getElementById('ability-input').value='';
-  fighters_hideAbilityAc(); fighters_scheduleSave();
+function fighters_selectAbility(id, which='fixed'){
+  const ids=fighters_abilityIds(which);
+  if(!ids.includes(id)) ids.push(id);
+  fighters_renderAbilityTags(which);
+  document.getElementById(FI_ABILITY_FIELDS[which].input).value='';
+  fighters_hideAbilityAc(which);
 }
-function fighters_hideAbilityAc(){
-  const ac=document.getElementById('ability-ac');
+function fighters_hideAbilityAc(which='fixed'){
+  const ac=document.getElementById(FI_ABILITY_FIELDS[which].ac);
   if(ac) ac.style.display='none';
 }
 
@@ -565,30 +788,44 @@ function fighters_onFactionChange(){
   const fid=document.getElementById('fi-faction')?.value||'';
   const valid=new Set(fighters_factionAbilitiesForFaction(fid).map(a=>a.id));
   fi_factionAbilityIds=fi_factionAbilityIds.filter(id=>valid.has(id));
+  fi_optionalAbilityIds=fi_optionalAbilityIds.filter(id=>valid.has(id));
   fighters_renderAbilityTags();
-  fighters_scheduleSave();
 }
 
 // RENDER TABLE
+/** The keyword a faction's fighters carry: its warband_keyword if set, else its name (upper case). */
+function factionKeyword(fa){
+  return (fa?.warband_keyword || fa?.name || fa?.id || '').toUpperCase();
+}
+/** All keyword-ish tags shown/searched for a fighter: race tags, faction keyword, archetype keywords. */
+function fighters_allKeywords(f){
+  const raceTags = Array.isArray(f?.race) ? f.race : (typeof f?.race === 'string' ? f.race.split(',').map(v=>v.trim()) : []);
+  const kwTags   = Array.isArray(f?.keywords) ? f.keywords : (typeof f?.keywords === 'string' ? f.keywords.split(',').map(v=>v.trim()) : []);
+  const factionId = f?.faction == null ? '' : String(f.faction);
+  const factionLabel = factionId
+    ? (factionKeyword(factions.find(fa=>String(fa.id)===factionId)) || factionId.toUpperCase())
+    : '';
+  return [...raceTags, factionLabel, ...kwTags].filter(Boolean);
+}
 function fighters_render(){
   const filterFaction=document.getElementById('fighters-faction-filter')?.value||'';
+  const searchTerms=fighters_searchTerms(document.getElementById('fighters-search')?.value||'');
   const tbody=document.getElementById('fighters-tbody');
   let list=fighters;
   if(filterFaction) list=list.filter(f=>f.faction===filterFaction);
+  if(searchTerms.length) list=list.filter(f=>{
+    const haystack = [f.name, f.id, ...fighters_allKeywords(f)].filter(Boolean).join(' ').toLowerCase();
+    return searchTerms.every(t=>haystack.includes(t));
+  });
   list=sortedList(list,'fighters');
   if(!list.length){
     tbody.innerHTML=`<tr><td colspan="10"><div class="empty-state"><span style="font-size:24px">⚔</span><p>No fighters yet. Add one to get started.</p></div></td></tr>`;
     return;
   }
   tbody.innerHTML=list.map(f=>{
-    const raceTags = Array.isArray(f?.race) ? f.race : (typeof f?.race === 'string' ? f.race.split(',').map(v=>v.trim()) : []);
-    const kwTags   = Array.isArray(f?.keywords) ? f.keywords : (typeof f?.keywords === 'string' ? f.keywords.split(',').map(v=>v.trim()) : []);
-    const factionId = f?.faction == null ? '' : String(f.faction);
-    const factionLabel = factionId
-      ? (factions.find(fa=>String(fa.id)===factionId)?.name || factionId).toUpperCase()
-      : '';
-    const allKw=[...raceTags, factionLabel, ...kwTags].filter(Boolean);
+    const allKw=fighters_allKeywords(f);
     const limitLabel = f.limit != null ? ` · max ${f.limit}` : '';
+    const ro = IS_PUBLIC && canonicalIds.fighters.has(String(f.id));
     return `<tr>
       <td>
         <div class="fighter-name fighter-open-link" data-id="${f.id}" style="cursor:pointer">${f.name||'Untitled'}</div>
@@ -602,16 +839,43 @@ function fighters_render(){
       <td class="stat-cell">${(f.bravery??5)}+</td>
       <td class="cost-cell">${f.cost??'—'}gc</td>
       <td class="keywords-cell">${allKw.join(', ')}</td>
-      <td><div class="row-actions">
+      <td><div class="row-actions">${ro?'':`
         <button class="icon-btn fighter-open-link" data-id="${f.id}" title="Edit">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" pointer-events="none"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
         </button>
         <button class="icon-btn danger fighter-delete-btn" data-id="${f.id}" title="Delete">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" pointer-events="none"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-        </button>
+        </button>`}
       </div></td>
     </tr>`;
   }).join('');
+}
+/** Splits the search box value into individual lowercase terms on commas/whitespace. */
+function fighters_searchTerms(raw){
+  return raw.split(/[,\s]+/).map(t=>t.trim().toLowerCase()).filter(Boolean);
+}
+function fighters_searchAutocomplete(input){
+  // Suggest against the term currently being typed (after the last comma), so earlier
+  // terms already entered don't get re-matched.
+  const parts=input.value.split(',');
+  const val=parts[parts.length-1].trim().toLowerCase();
+  const already=fighters_searchTerms(parts.slice(0,-1).join(','));
+  const factionNames=factions.map(factionKeyword).filter(Boolean);
+  const pool=[...new Set([...keywords.race, ...keywords.archetype, ...factionNames])].filter(k=>!already.includes(k.toLowerCase()));
+  const matches=val ? pool.filter(k=>k.toLowerCase().includes(val)) : pool;
+  const ac=document.getElementById('fighters-search-ac');
+  if(!matches.length){ac.style.display='none';return;}
+  ac.style.display='block';
+  ac.innerHTML=matches.map(m=>`<div class="autocomplete-item" onmousedown="event.preventDefault();fighters_searchSelectKeyword('${m}')">${m}</div>`).join('');
+}
+function fighters_searchSelectKeyword(val){
+  const input=document.getElementById('fighters-search');
+  const parts=input.value.split(',');
+  parts[parts.length-1]=' '+val;
+  input.value=parts.map(p=>p.trim()).filter(Boolean).join(', ')+', ';
+  document.getElementById('fighters-search-ac').style.display='none';
+  input.focus();
+  fighters_render();
 }
 
 // Event delegation for fighters table
@@ -619,7 +883,7 @@ document.getElementById('fighters-tbody').addEventListener('click', e => {
   const openEl = e.target.closest('.fighter-open-link');
   if(openEl) {
     const f = fighters.find(f=>f.id===openEl.dataset.id);
-    if(f) fighters_openPanel(f);
+    if(f) fighters_openPanel(f, !canEdit('fighters', f.id));
     return;
   }
   const delEl = e.target.closest('.fighter-delete-btn');
@@ -627,8 +891,9 @@ document.getElementById('fighters-tbody').addEventListener('click', e => {
 });
 
 // OPEN PANEL
-function fighters_openPanel(fighter){
+function fighters_openPanel(fighter, readOnly=false){
   fi_editingId=fighter?.id||null;
+  fi_idTouched=!!fighter;
   fi_stats={
     move:    fighter?.move    ??5,
     fight:   fighter?.fight   ??3,
@@ -639,20 +904,39 @@ function fighters_openPanel(fighter){
   };
   fi_raceTags=[...(fighter?.race||[])];
   fi_kwTags  =[...(fighter?.keywords||[])];
+  fi_recruitableTags=[...(fighter?.recruitable_by||[])];
   fi_power   =fighter?.power_level??0;
+  // default equipment: prefer new field, fall back to legacy natural_weapon
+  let rawEquip=fighter?.default_equipment;
+  if(!Array.isArray(rawEquip)||!rawEquip.length){
+    const nw=(fighter?.natural_weapon||'').toString().trim();
+    rawEquip=nw?[`weapon:${nw}`]:[];
+  }
+  fi_defaultEquipment=rawEquip.map(String).filter(Boolean);
+  fi_fighterType=isHiredSword(fighter)?'hired-sword':(fighter?.fighter_type||'regular');
+  fi_hiredCost=fi_fighterType==='hired-sword'?(fighter?.cost??0):0;
 
   document.getElementById('fi-name').value     =fighter?.name||'';
   document.getElementById('fi-id').value       =fighter?.id||'';
   document.getElementById('fi-desc').value     =fighter?.description||'';
-  fighters_populateNaturalWeaponSelect(fighter?.natural_weapon||'');
+  document.getElementById('fi-fighter-type').value=fi_fighterType;
+  const isHired=fi_fighterType==='hired-sword';
+  document.getElementById('fi-regular-fields').style.display=isHired?'none':'';
+  document.getElementById('fi-hired-cost-wrap').style.display=isHired?'':'none';
+  document.getElementById('fi-recruitable-wrap').style.display=isHired?'':'none';
+  document.getElementById('fi-hired-cost').value=fi_hiredCost;
   document.getElementById('fi-abilities').value=fighter?.ability_preamble||'';
   fi_factionAbilityIds=[...(fighter?.faction_ability_ids||[])].map(String).filter(Boolean);
+  document.getElementById('fi-opt-abilities').value=fighter?.optional_ability_preamble||'';
+  fi_optionalAbilityIds=[...(fighter?.optional_ability_ids||[])].map(String).filter(Boolean);
   document.getElementById('fi-power').value    =fi_power;
   document.getElementById('pl-badge').textContent=(fi_power>=0?'+':'')+fi_power;
   fi_limit = fighter?.limit ?? null;
   document.getElementById('fi-limit-type').value = fi_limit != null ? 'limited' : 'unlimited';
   document.getElementById('fi-limit-num-wrap').style.display = fi_limit != null ? 'flex' : 'none';
   document.getElementById('fi-limit-val').textContent = fi_limit ?? 1;
+  fighters_renderDefaultEquipTags();
+  fighters_renderRecruitableTags();
   renderStats(); renderTags('race'); renderTags('kw');
   const defaultFaction = fighter?.faction || document.getElementById('fighters-faction-filter')?.value || '';
   fighters_populateFactionSelect(defaultFaction);
@@ -662,52 +946,61 @@ function fighters_openPanel(fighter){
   fighters_switchTab('characteristics');
   document.getElementById('overlay').classList.add('open');
   document.getElementById('fighter-panel').classList.add('open');
-  setTimeout(()=>document.getElementById('fi-name').focus(),250);
+  panel_setReadonly('fighter-panel', readOnly);
+  if(!readOnly) setTimeout(()=>document.getElementById('fi-name').focus(),250);
 }
 
 function fighters_edit(id){ fighters_openPanel(fighters.find(f=>f.id===id)); }
 function fighters_onNameInput(val){
-  if(!fi_editingId) document.getElementById('fi-id').value=toSlug(val);
-  fighters_scheduleSave();
+  if(!fi_idTouched) document.getElementById('fi-id').value=toSlug(val);
 }
 function fighters_onLimitTypeChange(){
   const limited = document.getElementById('fi-limit-type').value === 'limited';
   document.getElementById('fi-limit-num-wrap').style.display = limited ? 'flex' : 'none';
   fi_limit = limited ? (fi_limit ?? 1) : null;
   document.getElementById('fi-limit-val').textContent = fi_limit ?? 1;
-  fighters_scheduleSave();
 }
 function fighters_stepLimit(dir){
   fi_limit = Math.max(1, (fi_limit ?? 1) + dir);
   document.getElementById('fi-limit-val').textContent = fi_limit;
-  fighters_scheduleSave();
 }
 
 // SAVE
 function fighters_scheduleSave(){ clearTimeout(fi_saveTimer); fi_saveTimer=setTimeout(fighters_save,300); }
 function fighters_save(){
+  if(fi_editingId && !canEdit('fighters', fi_editingId)) return;
   const name=document.getElementById('fi-name').value.trim();
   const id  =document.getElementById('fi-id').value.trim()||toSlug(name)||'fighter-'+Date.now();
   if(!name&&!id) return;
-  const {total}=calcCost();
+  const isHired=fi_fighterType==='hired-sword';
+  const costVal=isHired?fi_hiredCost:calcCost().total;
+  const optPreamble=document.getElementById('fi-opt-abilities').value;
+  // Optional abilities are only written when used, so other fighters export unchanged
+  const optional=(optPreamble.trim()||fi_optionalAbilityIds.length)
+    ? { optional_ability_preamble:optPreamble, optional_ability_ids:[...fi_optionalAbilityIds] } : {};
   const data={
     id,name,
+    fighter_type:fi_fighterType,
     description: document.getElementById('fi-desc').value,
     move:fi_stats.move, fight:fi_stats.fight, shoot:fi_stats.shoot,
     defense:fi_stats.defense, health:fi_stats.health, bravery:fi_stats.bravery,
-    power_level:fi_power, cost:total,
+    power_level:isHired?0:fi_power, cost:costVal,
     ability_preamble:document.getElementById('fi-abilities').value,
     faction_ability_ids:[...fi_factionAbilityIds],
-    natural_weapon:document.getElementById('fi-natural-weapon').value||'',
+    ...optional,
+    default_equipment:[...fi_defaultEquipment],
     race:fi_raceTags,
     faction:document.getElementById('fi-faction').value,
     keywords:fi_kwTags,
-    limit:fi_limit,
+    recruitable_by:isHired?[...fi_recruitableTags]:[],
+    limit:isHired?null:fi_limit,
   };
   if(fi_editingId){
     const idx=fighters.findIndex(f=>f.id===fi_editingId);
     if(idx!==-1) fighters[idx]=data;
-  } else { fighters.push(data); fi_editingId=data.id; }
+    else fighters.push(data);
+  } else { fighters.push(data); }
+  fi_editingId=data.id;
   persist(); fighters_render(); factions_render();
   const ind=document.getElementById('fi-save-ind');
   ind.textContent='✓ Saved'; setTimeout(()=>ind.textContent='',2000);
@@ -715,98 +1008,103 @@ function fighters_save(){
 
 // DELETE
 function fighters_delete(id){
+  if(!canEdit('fighters', id)) return;
   if(!confirm('Delete this fighter?')) return;
   fighters=fighters.filter(f=>f.id!==id); persist(); fighters_render();
 }
 function fighters_export(){
-  const blob=new Blob([JSON.stringify(fighters,null,2)],{type:'application/json'});
+  const out=fighters;
+  const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='fighters.json';a.click();
 }
 
 // ══════════════════════════════════════════
 // MATHHAMMER
 // ══════════════════════════════════════════
-let mh_active = false;
-let mh_atk = 3, mh_def = 3, mh_bonus = 0;
+let mh_atk = 3, mh_def = 3, mh_dual = false;
 
-function mh_reset(){
-  if(!mh_active) return;
-  mh_active=false;
-  document.getElementById('mh-toggle-btn')?.classList.remove('btn-mh-active');
-  document.getElementById('mh-controls').style.display='none';
-  // restore cost/rules headers if they were swapped
-  ['wth-mh-miss','wth-mh-hit','wth-mh-crit','wth-mh-avg','wth-mh-max'].forEach(id=>document.getElementById(id)?.remove());
-  const costTh=document.getElementById('wth-cost');
-  if(costTh) costTh.style.display='';
-  if(!document.getElementById('wth-rules')){
-    const newTh=document.createElement('th');
-    newTh.id='wth-rules'; newTh.style.width='26%'; newTh.textContent='Weapon Rules';
-    costTh?.insertAdjacentElement('afterend',newTh);
-  }
-  sortState.weapons={col:null,dir:1};
+/** Sums a weapon's rule bonuses for one effect characteristic (e.g. 'fight_shoot', 'pierce'). */
+function weaponRuleBonus(w, characteristic){
+  return (w.special_rules||[]).reduce((sum, rid)=>{
+    const r = weaponRules.find(r=>r.id===rid);
+    if(r?.effect?.characteristic!==characteristic) return sum;
+    return sum + (r.effect.bonus||0);
+  }, 0);
 }
+/** Dual wield grants +1 attack to weapons that are not two-handed. */
+function weaponIsTwoHanded(w){ return (w.special_rules||[]).includes('two-handed'); }
+function mh_dualBonus(w){ return (mh_dual && !weaponIsRanged(w.type) && !weaponIsTwoHanded(w)) ? 1 : 0; }
 
-function mh_toggle(){
-  mh_active = !mh_active;
-  const btn     = document.getElementById('mh-toggle-btn');
-  const controls= document.getElementById('mh-controls');
-  const costTh  = document.getElementById('wth-cost');
-  const rulesTh = document.getElementById('wth-rules');
-  btn.classList.toggle('btn-mh-active', mh_active);
-  controls.style.display = mh_active ? 'flex' : 'none';
-  if(mh_active){
-    costTh.style.display = 'none';
-    rulesTh.outerHTML = `
-      <th id="wth-mh-miss" class="sortable" data-table="weapons" data-sort="mh-miss" style="width:7%;text-align:center;font-size:10px;color:var(--text-muted)">Miss</th>
-      <th id="wth-mh-hit"  class="sortable" data-table="weapons" data-sort="mh-hit"  style="width:7%;text-align:center;font-size:10px;color:var(--accent)">Hit</th>
-      <th id="wth-mh-crit" class="sortable" data-table="weapons" data-sort="mh-crit" style="width:7%;text-align:center;font-size:10px;color:#c17900">Crit</th>
-      <th id="wth-mh-avg"  class="sortable" data-table="weapons" data-sort="mh-avg"  style="width:7%;text-align:center;font-size:10px;color:var(--text)">Avg</th>
-      <th id="wth-mh-max"  class="sortable" data-table="weapons" data-sort="mh-max"  style="width:7%;text-align:center;font-size:10px;color:var(--text-muted)">Max</th>`;
-    mh_updateAtkLabel();
-  } else {
-    ['wth-mh-miss','wth-mh-hit','wth-mh-crit','wth-mh-avg','wth-mh-max'].forEach(id=>{
-      document.getElementById(id)?.remove();
-    });
-    sortState.weapons = {col:null, dir:1};
-    costTh.style.display = '';
-    if(!document.getElementById('wth-rules')){
-      const newTh = document.createElement('th');
-      newTh.id = 'wth-rules';
-      newTh.style.width = '26%';
-      newTh.textContent = 'Weapon Rules';
-      costTh.insertAdjacentElement('afterend', newTh);
+function nChooseK(n,k){ let r=1; for(let i=0;i<k;i++) r=r*(n-i)/(i+1); return r; }
+
+/**
+ * Exact expected damage for `attacks` independent hit/crit/miss dice, with armor (net of
+ * Pierce) subtracted ONCE from each attack action's total raw damage and floored at 0 — the
+ * same model the Damage Projection panel's dice simulation uses (armor reduces the whole
+ * action's damage, not each individual hit), computed analytically over every possible
+ * (hits, crits) outcome instead of by sampling, so the table always agrees with the panel.
+ */
+function mh_armorAdjustedAvg(w, attacks, c, armor, pierceBonus){
+  const effArmor = Math.max(0, armor - pierceBonus);
+  const hitDmg = w.hit??0, critDmg = w.crit??0;
+  let expected = 0;
+  for(let h=0; h<=attacks; h++){
+    for(let cr=0; cr<=attacks-h; cr++){
+      const miss = attacks-h-cr;
+      const prob = nChooseK(attacks,h) * nChooseK(attacks-h,cr) * Math.pow(c.hit,h) * Math.pow(c.crit,cr) * Math.pow(c.miss,miss);
+      const total = h*hitDmg + cr*critDmg;
+      expected += prob * Math.max(0, total-effArmor);
     }
   }
+  return expected;
+}
+/** Whether the weapon side panel is currently open (so its Damage Projection tab is live). */
+function wd_panelOpen(){ return document.getElementById('weapon-panel')?.classList.contains('open'); }
+
+function mh_toggleDual(checked){
+  mh_dual = !!checked;
+  // Sync both checkboxes (top toolbar + panel) unconditionally — harmless when the
+  // triggering element already matches, necessary when the other one doesn't.
+  const mhDual = document.getElementById('mh-dual');
+  const wdDual = document.getElementById('wd-dual');
+  if(mhDual) mhDual.checked = mh_dual;
+  if(wdDual) wdDual.checked = mh_dual;
   weapons_render();
+  if(wd_panelOpen() && wd_rolls.length) wd_roll();
 }
 
 function mh_step(which, dir){
-  if(which==='atk')   mh_atk   = Math.max(1, Math.min(10, mh_atk+dir));
-  else if(which==='def')   mh_def   = Math.max(1, Math.min(10, mh_def+dir));
-  else if(which==='bonus') mh_bonus = Math.max(-10, Math.min(10, mh_bonus+dir));
-  document.getElementById('mh-atk-val').textContent   = mh_atk;
-  document.getElementById('mh-def-val').textContent   = mh_def;
-  document.getElementById('mh-bonus-val').textContent = (mh_bonus>0?'+':'')+mh_bonus;
-  mh_updateAtkLabel();
+  if(which==='atk') mh_atk = Math.max(1, Math.min(10, mh_atk+dir));
+  else if(which==='def') mh_def = Math.max(1, Math.min(10, mh_def+dir));
+  document.getElementById('mh-atk-val').textContent = mh_atk;
+  document.getElementById('mh-def-val').textContent = mh_def;
+  const wdAtkVal = document.getElementById('wd-atk-val');
+  const wdDefVal = document.getElementById('wd-def-val');
+  if(wdAtkVal) wdAtkVal.textContent = mh_atk;
+  if(wdDefVal) wdDefVal.textContent = mh_def;
   weapons_render();
+  if(wd_panelOpen() && wd_rolls.length) wd_roll();
 }
 
 function mh_updateAtkLabel(){
-  // label depends on the type filter — if ranged filter active, say Shoot
-  const filter = document.getElementById('weapons-type-filter')?.value;
-  const label  = filter==='ranged' ? 'Shoot' : 'Fight'; // natural & melee use Fight for Mathhammer
-  document.getElementById('mh-atk-label').textContent = label;
+  document.getElementById('mh-atk-label').textContent = 'AC:';
 }
 
 // ══════════════════════════════════════════
 // WEAPONS
 // ══════════════════════════════════════════
 let w_editingId=null, w_saveTimer=null;
-let w_stats={range:1, attacks:3, hit:2, crit:3};
+let w_stats={range:1, min_range:0, attacks:3, hit:2, crit:3};
 let w_type='melee';
-/** Ranged uses ranged baselines & 6" steps; melee and natural use melee baselines & 1" steps */
+let w_power=0;
+/** Ranged uses ranged baselines & 6" steps; melee, natural and mutated use melee baselines & 1" steps */
 function weaponIsRanged(t){ return t==='ranged'; }
-const WEAPON_TYPE_LABELS={ melee:'Melee', ranged:'Ranged', natural:'Natural' };
+function parseWeaponRange(r){ // returns {min, max}
+  if(typeof r==='string'&&r.includes('-')){const p=r.split('-').map(Number);return{min:p[0]||0,max:p[1]||1};}
+  return{min:0,max:typeof r==='number'?r:(parseInt(r)||1)};
+}
+function formatWeaponRange(r){ const {min,max}=parseWeaponRange(r); return min>0?`${min}-${max}"`:max+'"'; }
+const WEAPON_TYPE_LABELS={ melee:'Melee', ranged:'Ranged', natural:'Natural', mutated:'Mutated' };
 let w_appliedRules=[];
 let w_breakdownOpen=false;
 let pinnedWeapons = new Set(JSON.parse(localStorage.getItem('wyrdforge_pinned_weapons')||'[]'));
@@ -819,120 +1117,188 @@ function weapons_togglePin(id){
 }
 
 
-// ── PROBABILITY SIMULATOR ──────────────────────
-let prob_atk=3, prob_def=3;
+// ── HIT ROLL TABLE (Settings) ──────────────────────
+// Which d6 table governs miss/hit/crit outcomes across Mathhammer and Damage Projection.
+// 'v1' (default): additive ±2 Fight-vs-Armour difference. 'v2': multiplicative twice/half
+// comparison (the original table). 'standard': collapses to a plain >/=/< comparison.
+let HIT_TABLE_MODE = 'v1';
 
-function prob_updateLabel(){
-  const el = document.getElementById('prob-atk-label');
-  if(el) el.textContent = w_type==='ranged' ? 'Shoot' : 'Fight';
+/** d6 thresholds for the active hit table: rolls <=missMax miss, <=hitMax hit, else crit. */
+function hitTableThresholds(atk, def){
+  if(HIT_TABLE_MODE==='standard'){
+    if(atk>def)  return { missMax:2, hitMax:5 };
+    if(atk===def) return { missMax:3, hitMax:5 };
+    return { missMax:4, hitMax:5 };
+  }
+  if(HIT_TABLE_MODE==='v2'){
+    if(atk*2<=def) return { missMax:4, hitMax:6 }; // half or less — no crits
+    if(atk<def)     return { missMax:4, hitMax:5 }; // less than
+    if(atk===def)   return { missMax:3, hitMax:5 }; // equal
+    if(atk<def*2)   return { missMax:2, hitMax:5 }; // greater
+    return { missMax:2, hitMax:4 }; // twice or more
+  }
+  // v1 (default)
+  const diff = atk - def;
+  if      (diff >= 2)   return { missMax:2, hitMax:4 };
+  else if (diff <= -2)  return { missMax:4, hitMax:6 };
+  else if (diff === -1) return { missMax:4, hitMax:5 };
+  else if (diff === 0)  return { missMax:3, hitMax:5 };
+  else                   return { missMax:2, hitMax:5 };
 }
 
-function prob_step(which, dir){
-  if(which==='atk') prob_atk = Math.max(1, Math.min(10, prob_atk+dir));
-  else              prob_def = Math.max(1, Math.min(10, prob_def+dir));
-  document.getElementById('prob-atk-val').textContent = prob_atk;
-  document.getElementById('prob-def-val').textContent = prob_def;
-  prob_render();
-}
-
-// Returns {missChance, hitChance, critChance} as fractions out of 6
+// Returns {missChance, hitChance, critChance} as fractions out of 6, derived from the
+// active hit table's d6 thresholds.
 function prob_chances(atk, def){
-  if      (atk * 2 <= def) return { miss:4/6, hit:2/6, crit:0    }; // half or less — no crits
-  else if (atk < def)      return { miss:4/6, hit:1/6, crit:1/6  }; // less than
-  else if (atk === def)    return { miss:3/6, hit:2/6, crit:1/6  }; // equal
-  else if (atk < def * 2)  return { miss:2/6, hit:3/6, crit:1/6  }; // greater
-  else                     return { miss:2/6, hit:2/6, crit:2/6  }; // twice or more
+  const { missMax, hitMax } = hitTableThresholds(atk, def);
+  return { miss: missMax/6, hit: (hitMax-missMax)/6, crit: (6-hitMax)/6 };
 }
 
 function pct(f){ return Math.round(f*100)+'%'; }
 
-function prob_expectedDamage(attacks, atk, def, hitDmg, critDmg){
-  const c = prob_chances(atk, def);
-  const avgPerDie = c.hit*hitDmg + c.crit*critDmg;
-  return (attacks * avgPerDie).toFixed(2);
+function settings_save(){
+  if(IS_PUBLIC) return;
+  const checked = document.querySelector('input[name="hit-table"]:checked');
+  HIT_TABLE_MODE = checked ? checked.value : 'v1';
+  localStorage.setItem('wyrdforge_hit_table', HIT_TABLE_MODE);
+  if(document.getElementById('view-weapons')?.classList.contains('active')) weapons_render();
+  const ind=document.getElementById('cp-s-saved');
+  if(ind){ ind.textContent='✓ Saved'; setTimeout(()=>ind.textContent='',2000); }
 }
 
-function prob_maxDamage(attacks, atk, def, hitDmg, critDmg){
-  const c = prob_chances(atk, def);
-  // max = all dice are crits (if crit possible) else all hits
-  if(c.crit > 0) return attacks * critDmg;
-  if(c.hit  > 0) return attacks * hitDmg;
-  return 0;
+// ── DAMAGE PROJECTION (weapon panel) ──────────────────────
+// Simulates actual d6 attack rolls (rather than expected value) so the panel can show
+// the real spread of outcomes across a batch of attack actions, not just an average.
+// Fight/Defense/Dual Wield are shared with the Mathhammer toolbar (mh_atk/mh_def/mh_dual)
+// at the top of the Weapons table, rather than kept as separate panel-local state.
+const WD_ROLL_COUNT = 1000;
+let wd_armor=0;
+let wd_rolls=[]; // last rolled batch: [{hits, crits}, ...] — raw counts per simulated attack action
+
+function wd_updateAtkLabel(){
+  const el = document.getElementById('wd-atk-label');
+  if(el) el.textContent = "Attacker's AC";
 }
 
-function prob_render(){
-  const wrap = document.getElementById('prob-table-wrap');
+/** Keeps the panel's Fight/Def/Dual controls in sync with the shared mh_ state. */
+function wd_syncControls(){
+  document.getElementById('wd-atk-val').textContent = mh_atk;
+  document.getElementById('wd-def-val').textContent = mh_def;
+  document.getElementById('wd-dual').checked = mh_dual;
+}
+
+function wd_step(which, dir){
+  // Shared with the Mathhammer toolbar — updates mh_atk/mh_def, the main table, this
+  // panel's display, and (since the panel is open) rerolls automatically.
+  mh_step(which, dir);
+}
+
+function wd_toggleDual(checked){
+  // Shared with the Mathhammer toolbar's Dual Wield checkbox.
+  mh_toggleDual(checked);
+}
+
+function wd_setArmor(n){
+  wd_armor = n;
+  document.querySelectorAll('#wd-armor-toggle .wd-armor-btn').forEach(b=>{
+    b.classList.toggle('active', parseInt(b.dataset.armor)===n);
+  });
+  document.getElementById('wd-armor-indicator')?.style.setProperty('--armor-index', n);
+  wd_renderResults();
+}
+
+function wd_roll(){
+  const currentWeapon = {special_rules: w_appliedRules, type: w_type};
+  const { missMax, hitMax } = hitTableThresholds(mh_atk + weaponRuleBonus(currentWeapon,'fight_shoot'), mh_def);
+  const attacks = Math.max(0, (w_stats.attacks||0) + mh_dualBonus(currentWeapon));
+  wd_rolls = Array.from({length:WD_ROLL_COUNT}, ()=>{
+    let hits=0, crits=0;
+    for(let i=0; i<attacks; i++){
+      const roll = 1 + Math.floor(Math.random()*6);
+      if(roll > hitMax) crits++;
+      else if(roll > missMax) hits++;
+    }
+    return {hits, crits};
+  });
+  wd_renderResults();
+}
+
+function wd_renderResults(){
+  const wrap = document.getElementById('wd-results');
   if(!wrap) return;
+  if(!wd_rolls.length){
+    wrap.innerHTML = `<div class="wd-empty">Click "Roll ${WD_ROLL_COUNT} Attacks" to simulate this weapon's damage output.</div>`;
+    return;
+  }
+  const currentWeapon = {special_rules: w_appliedRules};
+  const pierceBonus = weaponRuleBonus(currentWeapon,'pierce');
+  const effArmor = Math.max(0, wd_armor - pierceBonus);
+  const hitDmg  = w_stats.hit ??0;
+  const critDmg = w_stats.crit??0;
 
-  // Use current weapon stats from the panel
-  const attacks = w_stats.attacks;
-  const hitDmg  = w_stats.hit;
-  const critDmg = w_stats.crit;
-  const targetDef = prob_def;
+  // Armor is subtracted once from the attack action's total damage (not from each
+  // individual hit/crit) — e.g. Dagger (1/3 dmg, 3 attacks) rolling 3 crits deals
+  // 9 raw damage, which armor 3 reduces to 6, not to 0.
+  const totals = wd_rolls.map(r => Math.max(0, r.hits*hitDmg + r.crits*critDmg - effArmor));
+  const min = Math.min(...totals), max = Math.max(...totals);
+  const avg = totals.reduce((s,v)=>s+v,0) / totals.length;
+  const counts = {};
+  totals.forEach(t=>{ counts[t] = (counts[t]||0)+1; });
+  const maxCount = Math.max(...Object.values(counts));
 
-  // Show a range of defense values centred on target: target-2 to target+2
-  const defRange = [];
-  for(let d = Math.max(1, targetDef-2); d <= Math.min(10, targetDef+2); d++) defRange.push(d);
-
-  const rows = defRange.map(def=>{
-    const c   = prob_chances(prob_atk, def);
-    const avg = prob_expectedDamage(attacks, prob_atk, def, hitDmg, critDmg);
-    const max = prob_maxDamage(attacks, prob_atk, def, hitDmg, critDmg);
-    const highlight = def === targetDef;
-    return `<tr${highlight?' class="prob-highlight"':''}>
-      <td class="prob-def">${def}</td>
-      <td>${pct(c.miss)}</td>
-      <td>${pct(c.hit)}</td>
-      <td>${c.crit>0?pct(c.crit):'—'}</td>
-      <td>${avg}</td>
-      <td>${max}</td>
-    </tr>`;
-  }).join('');
+  let rows='';
+  for(let v=min; v<=max; v++){
+    const count = counts[v]||0;
+    const barPct = maxCount ? (count/maxCount*100) : 0;
+    rows += `<div class="wd-bar-row">
+      <div class="wd-bar-label">${v}</div>
+      <div class="wd-bar-track"><div class="wd-bar-fill" data-pct="${barPct}"></div></div>
+      <div class="wd-bar-count">${count}</div>
+    </div>`;
+  }
 
   wrap.innerHTML = `
-    <div style="border:1px solid var(--border);border-radius:4px;overflow:hidden;background:var(--panel-bg)">
-      <table class="prob-table">
-        <thead>
-          <tr>
-            <th>Def</th>
-            <th>Miss</th>
-            <th>Hit</th>
-            <th>Crit</th>
-            <th>Avg</th>
-            <th>Max</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>
-    <div style="font-size:10px;color:var(--text-muted);margin-top:8px">
-      ${attacks} attack${attacks!==1?'s':''} · ${hitDmg}/${critDmg} dmg · Attacker ${prob_atk} vs highlighted Defense ${targetDef}
-    </div>`;
+    <div class="wd-heading">${wd_armor} Armour</div>
+    <div class="wd-summary"><strong>${min}–${max}</strong> damage (avg ${avg.toFixed(1)})</div>
+    ${rows}`;
+  // Bars start at width 0 (set above) and animate to their target width on the next
+  // frame, so the bar-chart transition actually plays instead of snapping instantly.
+  requestAnimationFrame(()=>{
+    requestAnimationFrame(()=>{
+      wrap.querySelectorAll('.wd-bar-fill').forEach(el=>{ el.style.width = el.dataset.pct+'%'; });
+    });
+  });
 }
 
 function weapons_rangeStep(){ return weaponIsRanged(w_type) ? 6 : 1; }
 
 function stepWeaponStat(stat,dir){
-  const step=stat==='range'?weapons_rangeStep():1;
-  const mins={range:1,attacks:1,hit:1,crit:1};
-  const maxs={range:weaponIsRanged(w_type)?48:12,attacks:10,hit:10,crit:10};
+  const step=stat==='range'||stat==='min_range'?weapons_rangeStep():1;
+  const mins={range:weapons_rangeStep(),attacks:1,hit:1,crit:1,min_range:0};
+  const maxs={range:weaponIsRanged(w_type)?48:12,attacks:10,hit:10,crit:10,min_range:Math.max(0,w_stats.range-weapons_rangeStep())};
   w_stats[stat]=Math.max(mins[stat],Math.min(maxs[stat],w_stats[stat]+dir*step));
-  weapons_renderStats(); weapons_updateCost(); weapons_scheduleSave();
+  weapons_renderStats(); weapons_updateCost();
 }
 
 function weapons_renderStats(){
+  const isRanged = weaponIsRanged(w_type);
   document.getElementById('wstat-range').textContent   = w_stats.range+'"';
   document.getElementById('wstat-attacks').textContent = w_stats.attacks;
   document.getElementById('wstat-hit').textContent     = w_stats.hit;
   document.getElementById('wstat-crit').textContent    = w_stats.crit;
+  document.getElementById('w-range-label').textContent = isRanged ? 'Max Range' : 'Range';
+  const minGroup = document.getElementById('wstat-min-range-group');
+  if(minGroup) minGroup.style.display = isRanged ? '' : 'none';
+  const minSel = document.getElementById('wstat-min-range');
+  if(minSel){ const v=String(w_stats.min_range||0); minSel.value=[...minSel.options].some(o=>o.value===v)?v:'0'; }
 }
 
 function weapons_onTypeChange(){
   w_type=document.getElementById('w-type').value;
   const step=weapons_rangeStep();
   w_stats.range=Math.max(step,Math.round(w_stats.range/step)*step||step);
-  weapons_renderStats(); weapons_updateCost(); weapons_scheduleSave();
-  prob_updateLabel();
+  if(!weaponIsRanged(w_type)) w_stats.min_range=0;
+  weapons_renderStats(); weapons_updateCost();
+  wd_updateAtkLabel();
 }
 
 function calcWeaponCost(){
@@ -951,6 +1317,7 @@ function calcWeaponCost(){
     {label:`Hit damage (${w_stats.hit}, base ${WB.hit})`,      value:(w_stats.hit-WB.hit)*WEAPON_COST_PROFILE.hit},
     {label:`Crit damage (${w_stats.crit}, base ${WB.crit})`,   value:(w_stats.crit-WB.crit)*WEAPON_COST_PROFILE.crit},
     {label:`Weapon rules (${w_appliedRules.length})`,          value:ruleCost},
+    {label:'Power level adjustment',                            value:w_power},
   ];
   const total=Math.max(0,rows.reduce((s,r)=>s+r.value,0));
   return {rows,total};
@@ -962,6 +1329,12 @@ function weapons_updateCost(){
   document.getElementById('w-cost-breakdown').innerHTML=
     rows.map(r=>`<div class="cost-row"><span>${r.label}</span><span>${r.value>=0?'+':''}${r.value}gc</span></div>`).join('')+
     `<div class="cost-row"><span>Total</span><span>${total}gc</span></div>`;
+}
+
+function weapons_onPowerChange(val){
+  w_power=Math.round(parseInt(val)/5)*5;
+  document.getElementById('w-pl-badge').textContent=(w_power>=0?'+':'')+w_power;
+  weapons_updateCost();
 }
 
 function toggleWeaponCostBreakdown(){
@@ -979,7 +1352,7 @@ function weapons_renderAppliedRules(){
 }
 function weapons_removeRule(idx){
   w_appliedRules.splice(idx,1);
-  weapons_renderAppliedRules(); weapons_updateCost(); weapons_scheduleSave();
+  weapons_renderAppliedRules(); weapons_updateCost();
 }
 function weapons_populateRulesSelect(){
   const sel=document.getElementById('w-rules-select');
@@ -989,42 +1362,62 @@ function weapons_populateRulesSelect(){
     weaponRules.map(r=>`<option value="${r.id}">${r.name}${r.cost?` (${r.cost>=0?'+':''}${r.cost}gc)`:''}</option>`).join('');
   sel.onchange=()=>{
     const val=sel.value; if(!val) return;
-    if(!w_appliedRules.includes(val)){ w_appliedRules.push(val); weapons_renderAppliedRules(); weapons_updateCost(); weapons_scheduleSave(); }
+    if(!w_appliedRules.includes(val)){ w_appliedRules.push(val); weapons_renderAppliedRules(); weapons_updateCost(); }
     sel.value='';
   };
 }
 
-function weapons_openPanel(weapon){
+function weapons_openPanel(weapon, readOnly=false){
   w_editingId=weapon?.id||null;
   w_type=weapon?.type||'melee';
-  w_stats={range:weapon?.range??1, attacks:weapon?.attacks??3, hit:weapon?.hit??2, crit:weapon?.crit??3};
+  const rangeRaw=weapon?.range;
+  let maxRange=1, minRange=0;
+  if(typeof rangeRaw==='string'&&rangeRaw.includes('-')){
+    const parts=rangeRaw.split('-').map(Number);
+    minRange=parts[0]||0; maxRange=parts[1]||6;
+  } else {
+    maxRange=typeof rangeRaw==='number'?rangeRaw:(parseInt(rangeRaw)||1);
+  }
+  w_stats={range:maxRange, min_range:minRange, attacks:weapon?.attacks??3, hit:weapon?.hit??2, crit:weapon?.crit??3};
   w_appliedRules=[...(weapon?.special_rules||[])];
+  w_power=weapon?.power_level??0;
   w_breakdownOpen=false;
   document.getElementById('w-cost-breakdown').classList.remove('open');
   document.getElementById('w-cost-toggle-label').textContent='▲ Show breakdown';
   document.getElementById('w-name').value=weapon?.name||'';
   document.getElementById('w-id').value  =weapon?.id||'';
   document.getElementById('w-type').value=w_type;
+  document.getElementById('w-exclusive').checked=weapon?.exclusive==='yes';
+  document.getElementById('w-power').value=w_power;
+  document.getElementById('w-pl-badge').textContent=(w_power>=0?'+':'')+w_power;
   document.getElementById('w-save-ind').textContent='';
   weapons_renderStats(); weapons_renderAppliedRules(); weapons_populateRulesSelect(); weapons_updateCost();
-  prob_updateLabel();
+  wd_armor=0; wd_rolls=[];
+  wd_syncControls();
+  document.querySelectorAll('#wd-armor-toggle .wd-armor-btn').forEach(b=>b.classList.toggle('active', b.dataset.armor==='0'));
+  document.getElementById('wd-armor-indicator')?.style.setProperty('--armor-index', 0);
+  wd_updateAtkLabel(); wd_renderResults();
+  weapons_switchTab('characteristics');
   document.getElementById('overlay').classList.add('open');
   document.getElementById('weapon-panel').classList.add('open');
-  setTimeout(()=>document.getElementById('w-name').focus(),250);
+  panel_setReadonly('weapon-panel', readOnly);
+  if(!readOnly) setTimeout(()=>document.getElementById('w-name').focus(),250);
 }
 function weapons_onNameInput(val){
   if(!w_editingId) document.getElementById('w-id').value=toSlug(val);
-  weapons_scheduleSave();
 }
 function weapons_scheduleSave(){ clearTimeout(w_saveTimer); w_saveTimer=setTimeout(weapons_save,300); }
 function weapons_save(){
+  if(w_editingId && !canEdit('weapons', w_editingId)) return;
   const name=document.getElementById('w-name').value.trim();
   const id  =document.getElementById('w-id').value.trim()||toSlug(name)||'weapon-'+Date.now();
   if(!name&&!id) return;
   const {total}=calcWeaponCost();
+  const rangeOut=w_stats.min_range>0?`${w_stats.min_range}-${w_stats.range}`:w_stats.range;
   const data={id,name,type:document.getElementById('w-type').value,
-    range:w_stats.range,attacks:w_stats.attacks,hit:w_stats.hit,crit:w_stats.crit,
-    special_rules:[...w_appliedRules],cost:total};
+    exclusive:document.getElementById('w-exclusive').checked?'yes':'no',
+    range:rangeOut,attacks:w_stats.attacks,hit:w_stats.hit,crit:w_stats.crit,
+    special_rules:[...w_appliedRules],power_level:w_power,cost:total};
   if(w_editingId){
     const idx=weapons.findIndex(w=>w.id===w_editingId);
     if(idx!==-1) weapons[idx]=data;
@@ -1039,15 +1432,18 @@ function weapons_save(){
 }
 
 function weapons_render(){
+  mh_updateAtkLabel();
   const filterType=document.getElementById('weapons-type-filter')?.value||'';
+  const search=(document.getElementById('weapons-search')?.value||'').trim().toLowerCase();
   const tbody=document.getElementById('weapons-tbody');
   let list=weapons;
   if(filterType) list=list.filter(w=>w.type===filterType);
+  if(search) list=list.filter(w=>(w.name||'').toLowerCase().includes(search));
   list=sortedList(list,'weapons');
   // pinned always float to top, preserving sort order within each group
   list=[...list.filter(w=>pinnedWeapons.has(w.id)), ...list.filter(w=>!pinnedWeapons.has(w.id))];
   if(!list.length){
-    tbody.innerHTML=`<tr><td colspan="8"><div class="empty-state"><span style="font-size:24px">⚔</span><p>No weapons yet. Add one to get started.</p></div></td></tr>`;
+    tbody.innerHTML=`<tr><td colspan="11"><div class="empty-state"><span style="font-size:24px">⚔</span><p>No weapons yet. Add one to get started.</p></div></td></tr>`;
     return;
   }
   tbody.innerHTML=list.map(w=>{
@@ -1058,52 +1454,33 @@ function weapons_render(){
       return `<span class="rule-pill" title="${tooltip.replace(/"/g,'&quot;')}">${r.name}</span>`;
     }).join('');
 
-    let col5, col6;
-    if(mh_active){
-      // Sum Fight/Shoot bonuses only — Defense rules don't affect attack rolls
-      const atkBonus = (w.special_rules||[]).reduce((sum, rid)=>{
-        const r = weaponRules.find(r=>r.id===rid);
-        if(r?.effect?.characteristic!=='fight_shoot') return sum;
-        return sum + (r.effect.bonus||0);
-      }, 0);
-      const effectiveAtk = Math.max(1, mh_atk + atkBonus);
-      const effectiveAttacks = Math.max(0, (w.attacks??0) + mh_bonus);
-      const c   = prob_chances(effectiveAtk, mh_def);
-      const avg = (effectiveAttacks * (c.hit*(w.hit??0) + c.crit*(w.crit??0))).toFixed(2);
-      const max = c.crit>0 ? effectiveAttacks*(w.crit??0) : (c.hit>0 ? effectiveAttacks*(w.hit??0) : 0);
-      col5 = '';
-      col6 = `
-        <td class="stat-cell mh-miss">${pct(c.miss)}</td>
-        <td class="stat-cell mh-hit">${pct(c.hit)}</td>
-        <td class="stat-cell mh-crit">${c.crit>0?pct(c.crit):'—'}</td>
-        <td class="stat-cell mh-avg">${avg}</td>
-        <td class="stat-cell mh-max">${max}</td>`;
-    } else {
-      col5 = `<td class="cost-cell">${w.cost??'—'}gc</td>`;
-      col6 = `<td>${ruleNames||'<span style="color:var(--text-muted);font-size:11px">—</span>'}</td>`;
-    }
+    const atkBonus    = weaponRuleBonus(w, 'fight_shoot');
+    const pierceBonus = weaponRuleBonus(w, 'pierce');
+    const effectiveAtk = Math.max(1, mh_atk + atkBonus);
+    const effectiveAttacks = Math.max(0, (w.attacks??0) + mh_dualBonus(w));
+    const c   = prob_chances(effectiveAtk, mh_def);
+    const armorCols = [0,1,2,3].map(n=>
+      `<td class="stat-cell mh-armor-${n}">${mh_armorAdjustedAvg(w, effectiveAttacks, c, n, pierceBonus).toFixed(2)}</td>`
+    ).join('');
 
     return `<tr${pinnedWeapons.has(w.id)?' class="pinned-row"':''}>
       <td>
         <div class="fighter-name weapon-open-link" data-id="${w.id}" style="cursor:pointer">${w.name||'Untitled'}</div>
-        <div class="fighter-id">${w.id||'—'}</div>
+        ${ruleNames?`<div class="weapon-rules-inline">${ruleNames}</div>`:''}
       </td>
       <td style="font-size:12px;color:var(--text-muted)">${WEAPON_TYPE_LABELS[w.type]||w.type||'—'}</td>
-      <td class="stat-cell">${w.range??'—'}"</td>
+      <td class="stat-cell">${formatWeaponRange(w.range)}</td>
       <td class="stat-cell">${w.attacks??'—'}</td>
       <td class="stat-cell">${w.hit??'—'}/${w.crit??'—'}</td>
-      ${col5}
-      ${col6}
+      ${armorCols}
+      <td class="cost-cell">${w.cost??'—'}gc</td>
       <td><div class="row-actions">
         <button class="icon-btn pin-btn${pinnedWeapons.has(w.id)?' pinned':''} weapon-pin-btn" data-id="${w.id}" title="${pinnedWeapons.has(w.id)?'Unpin':'Pin'}">
           <i data-lucide="pin" style="width:16px;height:16px;pointer-events:none"></i>
-        </button>
-        <button class="icon-btn weapon-open-link" data-id="${w.id}" title="Edit">
-          <i data-lucide="square-pen" style="width:16px;height:16px;pointer-events:none"></i>
-        </button>
+        </button>${(IS_PUBLIC && canonicalIds.weapons.has(String(w.id)))?'':`
         <button class="icon-btn danger weapon-delete-btn" data-id="${w.id}" title="Delete">
           <i data-lucide="trash-2" style="width:16px;height:16px;pointer-events:none"></i>
-        </button>
+        </button>`}
       </div></td>
     </tr>`;
   }).join('');
@@ -1114,12 +1491,13 @@ document.getElementById('weapons-tbody').addEventListener('click',e=>{
   const pinEl=e.target.closest('.weapon-pin-btn');
   if(pinEl){ weapons_togglePin(pinEl.dataset.id); return; }
   const openEl=e.target.closest('.weapon-open-link');
-  if(openEl){ const w=weapons.find(w=>w.id===openEl.dataset.id); if(w) weapons_openPanel(w); return; }
+  if(openEl){ const w=weapons.find(w=>w.id===openEl.dataset.id); if(w) weapons_openPanel(w, !canEdit('weapons', w.id)); return; }
   const delEl=e.target.closest('.weapon-delete-btn');
   if(delEl) weapons_delete(delEl.dataset.id);
 });
 
 function weapons_delete(id){
+  if(!canEdit('weapons', id)) return;
   if(!confirm('Delete this weapon?')) return;
   weapons=weapons.filter(w=>w.id!==id); persist(); weapons_render();
 }
@@ -1132,23 +1510,21 @@ function weapons_export(){
 // WEAPON RULES
 // ══════════════════════════════════════════
 let wr_editingId=null, wr_saveTimer=null, wr_bonus=0, wr_cost=0;
+let wr_lastPricePrompt=null; // avoid asking again for the same rule cost while autosaving
 
 function wr_onNameInput(val){
   if(!wr_editingId) document.getElementById('wr-id').value=toSlug(val);
-  wr_scheduleSave();
 }
 function wr_stepBonus(dir){
   wr_bonus = Math.max(-10, Math.min(10, wr_bonus + dir));
   document.getElementById('wr-bonus-val').textContent = (wr_bonus>0?'+':'')+wr_bonus;
-  wr_scheduleSave();
 }
 function wr_onCostChange(val){
   wr_cost = parseInt(val);
   document.getElementById('wr-cost-badge').textContent = (wr_cost>=0?'+':'')+wr_cost;
-  wr_scheduleSave();
 }
 
-function wr_openPanel(rule){
+function wr_openPanel(rule, readOnly=false){
   wr_editingId = rule?.id||null;
   wr_bonus = rule?.effect?.bonus||0;
   wr_cost  = rule?.cost||0;
@@ -1163,11 +1539,13 @@ function wr_openPanel(rule){
   document.getElementById('wr-save-ind').textContent='';
   document.getElementById('overlay').classList.add('open');
   document.getElementById('wr-panel').classList.add('open');
-  setTimeout(()=>document.getElementById('wr-name').focus(),250);
+  panel_setReadonly('wr-panel', readOnly);
+  if(!readOnly) setTimeout(()=>document.getElementById('wr-name').focus(),250);
 }
 
 function wr_scheduleSave(){ clearTimeout(wr_saveTimer); wr_saveTimer=setTimeout(wr_save,300); }
 function wr_save(){
+  if(wr_editingId && !canEdit('weaponRules', wr_editingId)) return;
   const name=document.getElementById('wr-name').value.trim();
   const id  =document.getElementById('wr-id').value.trim()||toSlug(name)||'rule-'+Date.now();
   if(!name&&!id) return;
@@ -1190,23 +1568,17 @@ function wr_save(){
     weaponRules.push(data);
   }
   wr_editingId=id; // always sync to current ID
-  // Recalculate cost of every weapon that references this rule
-  weapons.forEach((w,i)=>{
-    if((w.special_rules||[]).includes(wr_editingId||data.id)){
-      const WB = weaponIsRanged(w.type) ? WEAPON_BASELINE_RANGED : WEAPON_BASELINE_MELEE;
-      const ruleCost = (w.special_rules||[]).reduce((s,rid)=>{
-        const r=weaponRules.find(r=>r.id===rid); return s+(r?.cost||0);
-      },0);
-      const base = WEAPON_COST_PROFILE.base;
-      const rangeIncrement = weaponIsRanged(w.type) ? 6 : 1;
-      const statCost =
-        ((w.range / rangeIncrement) - WB.range/rangeIncrement) * WEAPON_COST_PROFILE.range +
-        (w.attacks - WB.attacks) * WEAPON_COST_PROFILE.attacks +
-        (w.hit     - WB.hit)     * WEAPON_COST_PROFILE.hit +
-        (w.crit    - WB.crit)    * WEAPON_COST_PROFILE.crit;
-      weapons[i] = {...w, cost: Math.max(0, base + statCost + ruleCost)};
+  // Weapons using this rule: offer to reprice them, never silently (autosave runs on every keystroke)
+  const ruleId=wr_editingId||data.id;
+  const affected=weapons.filter(w=>(w.special_rules||[]).includes(ruleId) && formulaWeaponCost(w)!==w.cost);
+  if(affected.length && wr_lastPricePrompt!==ruleId+':'+data.cost){
+    wr_lastPricePrompt=ruleId+':'+data.cost;
+    const changes=affected.map(w=>({name:w.name||w.id, from:w.cost, to:formulaWeaponCost(w)}));
+    if(confirmPriceChanges('weapon', changes)){
+      const ids=new Set(affected.map(w=>w.id));
+      weapons=weapons.map(w=> ids.has(w.id) ? {...w, cost:formulaWeaponCost(w)} : w);
     }
-  });
+  }
   persist(); wr_render(); weapons_render();
   // refresh weapons panel rule select if open
   if(document.getElementById('weapon-panel').classList.contains('open')) weapons_populateRulesSelect();
@@ -1215,17 +1587,21 @@ function wr_save(){
 }
 
 function wr_render(){
+  const search=(document.getElementById('wr-search')?.value||'').trim().toLowerCase();
   const tbody=document.getElementById('wr-tbody');
-  if(!weaponRules.length){
+  let weaponRulesList=weaponRules;
+  if(search) weaponRulesList=weaponRulesList.filter(r=>(r.name||'').toLowerCase().includes(search)||(r.description||'').toLowerCase().includes(search));
+  if(!weaponRulesList.length){
     tbody.innerHTML=`<tr><td colspan="5"><div class="empty-state"><span style="font-size:24px">✦</span><p>No weapon rules yet. Add one to get started.</p></div></td></tr>`;
     return;
   }
-  tbody.innerHTML=sortedList(weaponRules,'wr').map(r=>{
-    const charLabel = r.effect?.characteristic==='fight_shoot' ? 'Fight/Shoot' : r.effect?.characteristic==='defense' ? 'Defense' : r.effect?.characteristic||'';
+  tbody.innerHTML=sortedList(weaponRulesList,'wr').map(r=>{
+    const charLabel = r.effect?.characteristic==='fight_shoot' ? 'Fight/Shoot' : r.effect?.characteristic==='defense' ? 'Defense' : r.effect?.characteristic==='pierce' ? 'Pierce' : r.effect?.characteristic||'';
     const effectStr = r.effect?.characteristic
       ? `${charLabel} ${r.effect.bonus>0?'+':''}${r.effect.bonus}${r.effect.conditional?' *':''}`
       : '—';
     const costStr = r.cost===0 ? '0gc' : (r.cost>0?'+':'')+r.cost+'gc';
+    const ro = IS_PUBLIC && canonicalIds.weaponRules.has(String(r.id));
     return `<tr>
       <td>
         <div class="fighter-name wr-open-link" data-id="${r.id}" style="cursor:pointer">${r.name||'Untitled'}</div>
@@ -1234,13 +1610,13 @@ function wr_render(){
       <td style="font-size:12px;color:var(--text-muted)">${r.description||'—'}</td>
       <td style="font-size:12px">${effectStr}</td>
       <td class="cost-cell">${costStr}</td>
-      <td><div class="row-actions">
+      <td><div class="row-actions">${ro?'':`
         <button class="icon-btn wr-open-link" data-id="${r.id}" title="Edit">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" pointer-events="none"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
         </button>
         <button class="icon-btn danger wr-delete-btn" data-id="${r.id}" title="Delete">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" pointer-events="none"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-        </button>
+        </button>`}
       </div></td>
     </tr>`;
   }).join('');
@@ -1248,12 +1624,13 @@ function wr_render(){
 
 document.getElementById('wr-tbody').addEventListener('click',e=>{
   const openEl=e.target.closest('.wr-open-link');
-  if(openEl){ wr_openPanel(weaponRules.find(r=>r.id===openEl.dataset.id)); return; }
+  if(openEl){ const id=openEl.dataset.id; wr_openPanel(weaponRules.find(r=>r.id===id), !canEdit('weaponRules',id)); return; }
   const delEl=e.target.closest('.wr-delete-btn');
   if(delEl) wr_delete(delEl.dataset.id);
 });
 
 function wr_delete(id){
+  if(!canEdit('weaponRules', id)) return;
   if(!confirm('Delete this weapon rule?')) return;
   weaponRules=weaponRules.filter(r=>r.id!==id); persist(); wr_render();
 }
@@ -1274,23 +1651,20 @@ function sortedList(list, table){
     let av = a[col], bv = b[col];
     // special derived fields
     if(table==='factions'&&col==='fighters') { av=fighters.filter(f=>f.faction===a.id).length; bv=fighters.filter(f=>f.faction===b.id).length; }
+    if(table==='factions'&&col==='status')   { const order=Object.keys(FACTION_STATUS_LABELS); av=Math.max(0,order.indexOf(a.status)); bv=Math.max(0,order.indexOf(b.status)); }
     if(table==='factions'&&col==='weapons')  { av=Object.values(a.equipment||{}).filter(v=>v==='all'||v==='hero').length; bv=Object.values(b.equipment||{}).filter(v=>v==='all'||v==='hero').length; }
     if(table==='wr'&&col==='effect')    { av=a.effect?.characteristic||''; bv=b.effect?.characteristic||''; }
     if(table==='items'&&col==='effect') { av=a.effect?.characteristic||''; bv=b.effect?.characteristic||''; }
     // mathhammer derived fields
     if(col.startsWith('mh-')){
-      const getRuleBonus = w => (w.special_rules||[]).reduce((s,rid)=>{
-        const r=weaponRules.find(r=>r.id===rid);
-        if(r?.effect?.characteristic!=='fight_shoot') return s;
-        return s+(r.effect.bonus||0);
-      },0);
       const getVals = w => {
-        const effectiveAtk = Math.max(1, mh_atk + getRuleBonus(w));
-        const effectiveAttacks = Math.max(0, (w.attacks||0) + mh_bonus);
+        const effectiveAtk = Math.max(1, mh_atk + weaponRuleBonus(w, 'fight_shoot'));
+        const effectiveAttacks = Math.max(0, (w.attacks||0) + mh_dualBonus(w));
         const c = prob_chances(effectiveAtk, mh_def);
-        const avg = effectiveAttacks * (c.hit*(w.hit||0) + c.crit*(w.crit||0));
-        const max = c.crit>0 ? effectiveAttacks*(w.crit||0) : (c.hit>0 ? effectiveAttacks*(w.hit||0) : 0);
-        return { 'mh-miss':c.miss, 'mh-hit':c.hit, 'mh-crit':c.crit, 'mh-avg':avg, 'mh-max':max };
+        const pierceBonus = weaponRuleBonus(w, 'pierce');
+        const vals={};
+        [0,1,2,3].forEach(n=>{ vals['mh-armor-'+n]=mh_armorAdjustedAvg(w, effectiveAttacks, c, n, pierceBonus); });
+        return vals;
       };
       av = getVals(a)[col]; bv = getVals(b)[col];
     }
@@ -1303,7 +1677,7 @@ function sortedList(list, table){
 function sort_setHeader(table, col){
   const st = sortState[table];
   if(st.col===col) st.dir*=-1;
-  else { st.col=col; st.dir=1; }
+  else { st.col=col; st.dir=-1; }
   // update th classes
   document.querySelectorAll(`th[data-table="${table}"]`).forEach(th=>{
     th.classList.remove('sort-asc','sort-desc');
@@ -1333,19 +1707,18 @@ let it_editingId=null, it_saveTimer=null, it_bonus=0;
 
 function items_onNameInput(val){
   if(!it_editingId) document.getElementById('it-id').value=toSlug(val);
-  items_scheduleSave();
 }
 function items_stepBonus(dir){
   it_bonus=Math.max(-10,Math.min(10,it_bonus+dir));
   document.getElementById('it-bonus-val').textContent=(it_bonus>0?'+':'')+it_bonus;
-  items_scheduleSave();
 }
-function items_openPanel(item){
+function items_openPanel(item, readOnly=false){
   it_editingId=item?.id||null;
   it_bonus=item?.effect?.bonus||0;
   document.getElementById('it-name').value  = item?.name||'';
   document.getElementById('it-id').value    = item?.id||'';
   document.getElementById('it-type').value  = item?.type||'armour';
+  items_populateFactionSelect(item?.faction||'');
   document.getElementById('it-desc').value  = item?.description||'';
   document.getElementById('it-char').value  = item?.effect?.characteristic||'';
   document.getElementById('it-cost').value  = item?.cost??'';
@@ -1354,10 +1727,18 @@ function items_openPanel(item){
   document.getElementById('it-save-ind').textContent='';
   document.getElementById('overlay').classList.add('open');
   document.getElementById('items-panel').classList.add('open');
-  setTimeout(()=>document.getElementById('it-name').focus(),250);
+  panel_setReadonly('items-panel', readOnly);
+  if(!readOnly) setTimeout(()=>document.getElementById('it-name').focus(),250);
+}
+function items_populateFactionSelect(curVal){
+  const sel=document.getElementById('it-faction');
+  sel.innerHTML='<option value="">Universal</option>'+
+    [...factions].sort((a,b)=>(a.name||'').localeCompare(b.name||''))
+      .map(f=>`<option value="${f.id}"${curVal===f.id?' selected':''}>${f.name||f.id}</option>`).join('');
 }
 function items_scheduleSave(){ clearTimeout(it_saveTimer); it_saveTimer=setTimeout(items_save,300); }
 function items_save(){
+  if(it_editingId && !canEdit('items', it_editingId)) return;
   const name=document.getElementById('it-name').value.trim();
   const id  =document.getElementById('it-id').value.trim()||toSlug(name)||'item-'+Date.now();
   if(!name&&!id) return;
@@ -1369,53 +1750,66 @@ function items_save(){
     effect: char ? { characteristic:char, bonus:it_bonus } : null,
     cost: parseInt(document.getElementById('it-cost').value)||0,
     rare: document.getElementById('it-rare').checked,
+    faction: document.getElementById('it-faction').value||null,
   };
   if(it_editingId){
     const idx=items.findIndex(i=>i.id===it_editingId);
     if(idx!==-1) items[idx]=data; else items.push(data);
   } else { items.push(data); }
+  if(it_editingId && it_editingId!==id){
+    // Item ID changed: carry faction equipment settings over to the new key
+    factions.forEach(f=>{ const e=f.equipment; if(e&&e['item:'+it_editingId]){ e['item:'+id]=e['item:'+it_editingId]; delete e['item:'+it_editingId]; } });
+  }
+  if(data.faction){
+    factions.forEach(f=>{ if(f.id!==data.faction && f.equipment) delete f.equipment['item:'+id]; });
+  }
   it_editingId=id;
   persist(); items_render();
   const ind=document.getElementById('it-save-ind');
   ind.textContent='✓ Saved'; setTimeout(()=>ind.textContent='',2000);
 }
 function items_render(){
+  const search=(document.getElementById('items-search')?.value||'').trim().toLowerCase();
   const tbody=document.getElementById('items-tbody');
-  if(!items.length){
+  let itemsList=items;
+  if(search) itemsList=itemsList.filter(it=>(it.name||'').toLowerCase().includes(search)||(it.description||'').toLowerCase().includes(search));
+  if(!itemsList.length){
     tbody.innerHTML=`<tr><td colspan="6"><div class="empty-state"><span style="font-size:24px">◈</span><p>No items yet. Add one to get started.</p></div></td></tr>`;
     return;
   }
   const typeLabel={armour:'Armour',miscellaneous:'Miscellaneous','single-use':'Single-Use'};
-  tbody.innerHTML=sortedList(items,'items').map(it=>{
+  tbody.innerHTML=sortedList(itemsList,'items').map(it=>{
     const charLabel=it.effect?.characteristic==='fight_shoot'?'Fight/Shoot':it.effect?.characteristic==='defense'?'Defense':'';
     const effectStr=it.effect?.characteristic?`${charLabel} ${it.effect.bonus>0?'+':''}${it.effect.bonus}`:'—';
+    const ro = IS_PUBLIC && canonicalIds.items.has(String(it.id));
     return `<tr>
       <td>
-        <div class="fighter-name item-open-link" data-id="${it.id}" style="cursor:pointer">${it.name||'Untitled'}${it.rare?` <span style="font-size:9px;color:#c17900;font-weight:600;letter-spacing:0.04em">RARE</span>`:''}</div>
+        <div class="fighter-name item-open-link" data-id="${it.id}" style="cursor:pointer">${it.name||'Untitled'}${it.rare?` <span style="font-size:9px;color:#c17900;font-weight:600;letter-spacing:0.04em">RARE</span>`:''}${it.faction?` <span style="font-size:9px;color:var(--text-muted);font-weight:600;letter-spacing:0.04em;text-transform:uppercase">${factions.find(f=>f.id===it.faction)?.name||it.faction}</span>`:''}</div>
         <div class="fighter-id">${it.id||'—'}</div>
       </td>
       <td style="font-size:12px;color:var(--text-muted)">${typeLabel[it.type]||it.type}</td>
       <td style="font-size:12px;color:var(--text-muted)">${it.description||'—'}</td>
       <td style="font-size:12px">${effectStr}</td>
       <td class="cost-cell">${it.cost??0}gc</td>
-      <td><div class="row-actions">
+      <td><div class="row-actions">${ro?'':`
         <button class="icon-btn item-open-link" data-id="${it.id}" title="Edit">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" pointer-events="none"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
         </button>
         <button class="icon-btn danger item-delete-btn" data-id="${it.id}" title="Delete">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" pointer-events="none"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-        </button>
+        </button>`}
       </div></td>
     </tr>`;
   }).join('');
 }
 document.getElementById('items-tbody').addEventListener('click',e=>{
   const openEl=e.target.closest('.item-open-link');
-  if(openEl){ items_openPanel(items.find(i=>i.id===openEl.dataset.id)); return; }
+  if(openEl){ const id=openEl.dataset.id; items_openPanel(items.find(i=>i.id===id), !canEdit('items',id)); return; }
   const delEl=e.target.closest('.item-delete-btn');
   if(delEl) items_delete(delEl.dataset.id);
 });
 function items_delete(id){
+  if(!canEdit('items', id)) return;
   if(!confirm('Delete this item?')) return;
   items=items.filter(i=>i.id!==id); persist(); items_render();
 }
@@ -1429,34 +1823,136 @@ function items_export(){
 // ══════════════════════════════════════════
 const ABILITY_STAT_KEYS = ['strength','toughness','agility','perception','wits'];
 const ABILITY_STAT_LABELS = { strength:'Strength', toughness:'Toughness', agility:'Agility', perception:'Perception', wits:'Wits' };
-const ABILITY_TYPES = { trait:'Trait', reaction:'Reaction', double:'Double', triple:'Triple', quad:'Quad' };
+const ABILITY_TYPES = { trait:'Trait', reaction:'Reaction', double:'Double', triple:'Triple', quad:'Quad', injury:'Injury', mutation:'Mutation' };
+// Categories that aren't a stat group or a faction: kept as-is on load, import and export
+const ABILITY_SPECIAL_CATEGORIES = { mutations:'Mutations', injuries:'Injuries', 'blood-of-von-carstein':'Blood of Von Carstein' };
+// Special categories listed under Talent Groups (alongside the stat talent groups) rather than Special
+const ABILITY_TALENT_GROUP_SPECIALS = ['mutations','blood-of-von-carstein'];
+// Subgroups listed under Universal; 'unique' is the stored id for Common
+const ABILITY_UNIVERSAL_SUBGROUPS = ['unique','injuries'];
 
-let ab_editingId=null, ab_saveTimer=null;
+// Fighter stat keys an ability modifier may change (data key → label; 'defense' displays as Armour)
+const ABILITY_MODIFIER_STATS = { move:'Move', fight:'Fight', shoot:'Shoot', defense:'Armour', health:'Health', bravery:'Bravery' };
+
+// Item modifier sources: 'weapons' → weapons list, 'items' → armour/equipment list
+const ABILITY_MODIFIER_ITEM_SOURCES = ['weapons','items'];
+
+let ab_editingId=null, ab_saveTimer=null, ab_modifiers=[];
+
+/** Clean an ability's modifiers list: valid stat + non-zero integer modifier, a non-empty uppercase keyword, or an item (weapon/armour/equipment) reference. Returns undefined when empty. */
+function normalizeAbilityModifiers(list){
+  if(!Array.isArray(list)) return undefined;
+  const out=[];
+  list.forEach(e=>{
+    if(!e||typeof e!=='object') return;
+    if(e.characteristic!==undefined){
+      const m=Math.trunc(Number(e.modifier));
+      if(ABILITY_MODIFIER_STATS[e.characteristic] && m) out.push({characteristic:e.characteristic, modifier:m});
+    } else if(e.keyword!==undefined){
+      const k=String(e.keyword).trim().toUpperCase();
+      if(k) out.push({keyword:k});
+    } else if(e.item!==undefined){
+      const id=String(e.item).trim();
+      if(id && ABILITY_MODIFIER_ITEM_SOURCES.includes(e.source)) out.push({item:id, source:e.source});
+    }
+  });
+  return out.length ? out : undefined;
+}
+/** Options for an item modifier: weapons, then items grouped by type. Values are "source:id". */
+function abilities_itemModifierOptions(cur){
+  const esc=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  const opt=(src,x)=>{ const v=src+':'+x.id; return `<option value="${esc(v)}"${v===cur?' selected':''}>${esc(x.name||x.id)}</option>`; };
+  const byName=(a,b)=>(a.name||'').localeCompare(b.name||'');
+  let html=`<option value=""${cur?'':' selected'}>Select an item…</option>`;
+  const ws=[...weapons].filter(Boolean).sort(byName);
+  if(ws.length) html+=`<optgroup label="Weapons">${ws.map(w=>opt('weapons',w)).join('')}</optgroup>`;
+  const typeLabels={armour:'Armour', miscellaneous:'Equipment', 'single-use':'Single-Use'};
+  const groups={};
+  items.filter(Boolean).forEach(it=>{ const t=it.type||'miscellaneous'; (groups[t]=groups[t]||[]).push(it); });
+  Object.keys(groups).sort((a,b)=>(typeLabels[a]||a).localeCompare(typeLabels[b]||b)).forEach(t=>{
+    html+=`<optgroup label="${esc(typeLabels[t]||t)}">${groups[t].sort(byName).map(it=>opt('items',it)).join('')}</optgroup>`;
+  });
+  if(cur && !html.includes(`value="${esc(cur)}"`)) html+=`<option value="${esc(cur)}" selected>${esc(cur.split(':').slice(1).join(':'))} (missing)</option>`;
+  return html;
+}
+function abilities_setItemModifier(i,val){
+  const at=val.indexOf(':');
+  ab_modifiers[i]= at>0 ? {item:val.slice(at+1), source:val.slice(0,at)} : {item:'', source:'weapons'};
+}
+function abilities_renderModifiers(){
+  const wrap=document.getElementById('ab-modifiers');
+  wrap.innerHTML=ab_modifiers.map((e,i)=>{
+    const kind= e.keyword!==undefined ? 'keyword' : e.item!==undefined ? 'item' : 'characteristic';
+    const isKw=kind==='keyword';
+    const kindSel=`<select style="width:auto" onchange="abilities_setModifierKind(${i},this.value)">
+        <option value="characteristic"${kind==='characteristic'?' selected':''}>Characteristic</option>
+        <option value="keyword"${isKw?' selected':''}>Keyword</option>
+        <option value="item"${kind==='item'?' selected':''}>Item</option>
+      </select>`;
+    const body= kind==='item'
+      ? `<select style="flex:1;min-width:0" onchange="abilities_setItemModifier(${i},this.value)">${abilities_itemModifierOptions(e.item?e.source+':'+e.item:'')}</select>`
+      : isKw
+      ? `<input type="text" style="flex:1" placeholder="e.g. TERRIFYING" value="${String(e.keyword).replace(/"/g,'&quot;')}" oninput="ab_modifiers[${i}].keyword=this.value.toUpperCase();this.value=ab_modifiers[${i}].keyword" />`
+      : `<select style="flex:1" onchange="ab_modifiers[${i}].characteristic=this.value">${Object.entries(ABILITY_MODIFIER_STATS).map(([k,l])=>`<option value="${k}"${e.characteristic===k?' selected':''}>${l}</option>`).join('')}</select>
+        <div class="stepper">
+          <button class="stepper-btn" onclick="abilities_stepModifier(${i},-1)">−</button>
+          <div class="stepper-val" style="min-width:36px">${e.modifier>0?'+':''}${e.modifier}</div>
+          <button class="stepper-btn" onclick="abilities_stepModifier(${i},1)">+</button>
+        </div>`;
+    return `<div style="display:flex;gap:8px;align-items:center">${kindSel}${body}<button class="row-remove" title="Remove modifier" onclick="abilities_removeModifier(${i})">✕</button></div>`;
+  }).join('');
+}
+function abilities_addModifier(){ ab_modifiers.push({characteristic:'move', modifier:1}); abilities_renderModifiers(); }
+function abilities_removeModifier(i){ ab_modifiers.splice(i,1); abilities_renderModifiers(); }
+function abilities_setModifierKind(i,kind){
+  ab_modifiers[i]= kind==='keyword' ? {keyword:''} : kind==='item' ? {item:'', source:'weapons'} : {characteristic:'move', modifier:1};
+  abilities_renderModifiers();
+}
+function abilities_stepModifier(i,dir){
+  ab_modifiers[i].modifier=Math.max(-10,Math.min(10,(ab_modifiers[i].modifier||0)+dir));
+  abilities_renderModifiers();
+}
 
 function abilityCategoryLabel(cat){
   if(!cat) return '—';
-  if(cat==='unique') return 'Unique';
+  if(cat==='unique') return 'Common';
   if(ABILITY_STAT_LABELS[cat]) return ABILITY_STAT_LABELS[cat];
+  if(ABILITY_SPECIAL_CATEGORIES[cat]) return ABILITY_SPECIAL_CATEGORIES[cat];
   const f=factions.find(x=>x.id===cat);
   if(f) return f.name||f.id;
   return cat;
 }
 
-/** Rebuild category dropdown: Unique, specialization stats, then one option per faction */
+/** Rebuild category dropdown: Universal (Common, Injuries), talent groups, special, then one option per faction */
 function abilities_populateCategorySelect(selected){
   const sel=document.getElementById('ab-category');
   if(!sel) return;
   sel.innerHTML='';
-  const addOpt=(val,text)=>{ const o=document.createElement('option'); o.value=val; o.textContent=text; sel.appendChild(o); };
-  addOpt('unique','Unique');
-  const ogSp=document.createElement('optgroup');
-  ogSp.label='Specialization';
-  ABILITY_STAT_KEYS.forEach(k=>{
+  const ogUni=document.createElement('optgroup');
+  ogUni.label='Universal';
+  ABILITY_UNIVERSAL_SUBGROUPS.forEach(k=>{
     const o=document.createElement('option');
-    o.value=k; o.textContent=ABILITY_STAT_LABELS[k];
+    o.value=k; o.textContent=abilityCategoryLabel(k);
+    ogUni.appendChild(o);
+  });
+  sel.appendChild(ogUni);
+  const ogSp=document.createElement('optgroup');
+  ogSp.label='Talent Groups';
+  [...ABILITY_STAT_KEYS, ...ABILITY_TALENT_GROUP_SPECIALS].forEach(k=>{
+    const o=document.createElement('option');
+    o.value=k; o.textContent=abilityCategoryLabel(k);
     ogSp.appendChild(o);
   });
   sel.appendChild(ogSp);
+  const ogSpecial=document.createElement('optgroup');
+  ogSpecial.label='Special';
+  Object.entries(ABILITY_SPECIAL_CATEGORIES).forEach(([k,label])=>{
+    if(ABILITY_TALENT_GROUP_SPECIALS.includes(k) || ABILITY_UNIVERSAL_SUBGROUPS.includes(k)) return;
+    const o=document.createElement('option');
+    o.value=k; o.textContent=label;
+    ogSpecial.appendChild(o);
+  });
+  if(ogSpecial.children.length) sel.appendChild(ogSpecial);
   const ogFa=document.createElement('optgroup');
   ogFa.label='Factions';
   [...factions].sort((a,b)=>(a.name||'').localeCompare(b.name||'')).forEach(f=>{
@@ -1477,25 +1973,43 @@ function abilities_populateCategorySelect(selected){
 
 function abilities_onNameInput(val){
   if(!ab_editingId) document.getElementById('ab-id').value=toSlug(val);
-  abilities_scheduleSave();
 }
-function abilities_openPanel(a){
+function abilities_openPanel(a, readOnly=false){
   ab_editingId=a?.id||null;
   abilities_populateCategorySelect(a?.category);
   document.getElementById('ab-name').value        = a?.name||'';
   document.getElementById('ab-id').value          = a?.id||'';
   document.getElementById('ab-ability-type').value= a?.ability_type&&ABILITY_TYPES[a.ability_type] ? a.ability_type : 'trait';
   document.getElementById('ab-desc').value        = a?.description||'';
+  document.getElementById('ab-faction-rule').checked  = !!a?.faction_rule;
+  document.getElementById('ab-magical').checked       = !!a?.magical;
+  abilities_toggleMagical();
+  document.getElementById('ab-randomizer-on').checked = a?.randomizer!=null;
+  document.getElementById('ab-randomizer').value      = a?.randomizer??'';
+  abilities_toggleRandomizer();
+  ab_modifiers=(a?.modifiers||[]).map(e=>({...e}));
+  abilities_renderModifiers();
   document.getElementById('ab-save-ind').textContent='';
   document.getElementById('overlay').classList.add('open');
   document.getElementById('abilities-panel').classList.add('open');
+  panel_setReadonly('abilities-panel', readOnly);
   setTimeout(()=>{
-    document.getElementById('ab-name').focus();
+    if(!readOnly) document.getElementById('ab-name').focus();
     lucide.createIcons({nodes: document.querySelectorAll('#abilities-panel [data-lucide]')});
   },250);
 }
+// Only these special rule types can be magical abilities
+const ABILITY_MAGICAL_TYPES = ['double','triple','quad'];
+function abilities_toggleMagical(){
+  const show=ABILITY_MAGICAL_TYPES.includes(document.getElementById('ab-ability-type').value);
+  document.getElementById('ab-magical-field').style.display = show ? 'flex' : 'none';
+}
+function abilities_toggleRandomizer(){
+  document.getElementById('ab-randomizer').style.display = document.getElementById('ab-randomizer-on').checked ? '' : 'none';
+}
 function abilities_scheduleSave(){ clearTimeout(ab_saveTimer); ab_saveTimer=setTimeout(abilities_save,300); }
 function abilities_save(){
+  if(ab_editingId && !canEdit('abilities', ab_editingId)) return;
   const name=document.getElementById('ab-name').value.trim();
   const id  =document.getElementById('ab-id').value.trim()||toSlug(name)||'ability-'+Date.now();
   if(!name&&!id) return;
@@ -1506,6 +2020,12 @@ function abilities_save(){
     ability_type: document.getElementById('ab-ability-type').value,
     description: document.getElementById('ab-desc').value,
   };
+  if(document.getElementById('ab-faction-rule').checked) data.faction_rule=true;
+  if(ABILITY_MAGICAL_TYPES.includes(data.ability_type) && document.getElementById('ab-magical').checked) data.magical=true;
+  const randomizer=document.getElementById('ab-randomizer').value.trim();
+  if(document.getElementById('ab-randomizer-on').checked && randomizer) data.randomizer=randomizer;
+  const modifiers=normalizeAbilityModifiers(ab_modifiers);
+  if(modifiers) data.modifiers=modifiers;
   if(ab_editingId){
     const idx=abilities.findIndex(x=>x.id===ab_editingId);
     if(idx!==-1) abilities[idx]=data; else abilities.push(data);
@@ -1521,12 +2041,15 @@ function abilities_populateCategoryFilter(){
   const cur=sel.value;
   sel.innerHTML='<option value="">All Categories</option>';
   const usedCats=new Set(abilities.map(a=>a.category).filter(Boolean));
-  if(usedCats.has('unique')){
-    const o=document.createElement('option'); o.value='unique'; o.textContent='Unique'; sel.appendChild(o);
-  }
-  const ogSp=document.createElement('optgroup'); ogSp.label='Specialization';
-  ABILITY_STAT_KEYS.forEach(k=>{ if(usedCats.has(k)){ const o=document.createElement('option'); o.value=k; o.textContent=ABILITY_STAT_LABELS[k]; ogSp.appendChild(o); } });
+  const ogUni=document.createElement('optgroup'); ogUni.label='Universal';
+  ABILITY_UNIVERSAL_SUBGROUPS.forEach(k=>{ if(usedCats.has(k)){ const o=document.createElement('option'); o.value=k; o.textContent=abilityCategoryLabel(k); ogUni.appendChild(o); } });
+  if(ogUni.children.length) sel.appendChild(ogUni);
+  const ogSp=document.createElement('optgroup'); ogSp.label='Talent Groups';
+  [...ABILITY_STAT_KEYS, ...ABILITY_TALENT_GROUP_SPECIALS].forEach(k=>{ if(usedCats.has(k)){ const o=document.createElement('option'); o.value=k; o.textContent=abilityCategoryLabel(k); ogSp.appendChild(o); } });
   if(ogSp.children.length) sel.appendChild(ogSp);
+  const ogSpecial=document.createElement('optgroup'); ogSpecial.label='Special';
+  Object.entries(ABILITY_SPECIAL_CATEGORIES).forEach(([k,label])=>{ if(!ABILITY_TALENT_GROUP_SPECIALS.includes(k) && !ABILITY_UNIVERSAL_SUBGROUPS.includes(k) && usedCats.has(k)){ const o=document.createElement('option'); o.value=k; o.textContent=label; ogSpecial.appendChild(o); } });
+  if(ogSpecial.children.length) sel.appendChild(ogSpecial);
   const ogFa=document.createElement('optgroup'); ogFa.label='Factions';
   [...factions].sort((a,b)=>(a.name||'').localeCompare(b.name||'')).forEach(f=>{ if(usedCats.has(f.id)){ const o=document.createElement('option'); o.value=f.id; o.textContent=f.name||f.id; ogFa.appendChild(o); } });
   if(ogFa.children.length) sel.appendChild(ogFa);
@@ -1535,12 +2058,14 @@ function abilities_populateCategoryFilter(){
 function abilities_render(){
   const filterType=document.getElementById('abilities-type-filter')?.value||'';
   const filterCat=document.getElementById('abilities-category-filter')?.value||'';
+  const search=(document.getElementById('abilities-search')?.value||'').trim().toLowerCase();
   const tbody=document.getElementById('abilities-tbody');
   let displayList=abilities;
   if(filterType) displayList=displayList.filter(x=>x.ability_type===filterType);
   if(filterCat)  displayList=displayList.filter(x=>x.category===filterCat);
+  if(search) displayList=displayList.filter(x=>(x.name||'').toLowerCase().includes(search)||(x.description||'').toLowerCase().includes(search));
   if(!displayList.length){
-    tbody.innerHTML=`<tr><td colspan="4"><div class="empty-state"><span style="font-size:24px">✦</span><p>No abilities yet. Add one to get started.</p></div></td></tr>`;
+    tbody.innerHTML=`<tr><td colspan="4"><div class="empty-state"><span style="font-size:24px">✦</span><p>No special rules yet. Add one to get started.</p></div></td></tr>`;
     return;
   }
   tbody.innerHTML=sortedList(displayList,'abilities').map(x=>{
@@ -1549,6 +2074,7 @@ function abilities_render(){
     const typPrefix=typStr?`[${typStr}] `:'';
     const desc=(x.description||'').trim();
     const descShort=desc.length>120?desc.slice(0,120)+'…':desc;
+    const ro = IS_PUBLIC && canonicalIds.abilities.has(String(x.id));
     return `<tr>
       <td>
         <div class="fighter-name ability-open-link" data-id="${x.id}" style="cursor:pointer">${typPrefix}${x.name||'Untitled'}</div>
@@ -1556,25 +2082,26 @@ function abilities_render(){
       </td>
       <td style="font-size:12px;color:var(--text-muted)">${cat}</td>
       <td style="font-size:12px;color:var(--text-muted)">${descShort||'—'}</td>
-      <td><div class="row-actions">
+      <td><div class="row-actions">${ro?'':`
         <button class="icon-btn ability-open-link" data-id="${x.id}" title="Edit">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" pointer-events="none"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
         </button>
         <button class="icon-btn danger ability-delete-btn" data-id="${x.id}" title="Delete">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" pointer-events="none"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-        </button>
+        </button>`}
       </div></td>
     </tr>`;
   }).join('');
 }
 document.getElementById('abilities-tbody').addEventListener('click',e=>{
   const openEl=e.target.closest('.ability-open-link');
-  if(openEl){ abilities_openPanel(abilities.find(x=>x.id===openEl.dataset.id)); return; }
+  if(openEl){ const id=openEl.dataset.id; abilities_openPanel(abilities.find(x=>x.id===id), !canEdit('abilities',id)); return; }
   const delEl=e.target.closest('.ability-delete-btn');
   if(delEl) abilities_delete(delEl.dataset.id);
 });
 function abilities_delete(id){
-  if(!confirm('Delete this ability?')) return;
+  if(!canEdit('abilities', id)) return;
+  if(!confirm('Delete this special rule?')) return;
   abilities=abilities.filter(x=>x.id!==id); persist(); abilities_populateCategoryFilter(); abilities_render();
 }
 function abilities_export(){
@@ -1616,9 +2143,15 @@ function cp_load(){
   document.getElementById('cp-w-bl-attacks-ranged').value = WEAPON_BASELINE_RANGED.attacks;
   document.getElementById('cp-w-bl-hit-ranged').value     = WEAPON_BASELINE_RANGED.hit;
   document.getElementById('cp-w-bl-crit-ranged').value    = WEAPON_BASELINE_RANGED.crit;
+  kc_render();
+  // Settings
+  const hitTableInput = document.querySelector(`input[name="hit-table"][value="${HIT_TABLE_MODE}"]`);
+  if(hitTableInput) hitTableInput.checked = true;
+  if(IS_PUBLIC) document.querySelectorAll('#view-settings input').forEach(el=>{ el.disabled=true; });
 }
 
 function cp_save(which){
+  if(IS_PUBLIC) return;
   if(!which||which==='fighter'){
     COST_PROFILE.base    = cp_val('cp-f-base');
     COST_PROFILE.move    = cp_val('cp-f-move');
@@ -1635,6 +2168,7 @@ function cp_save(which){
     FIGHTER_BASELINE.bravery = cp_val('cp-f-bl-bravery');
     localStorage.setItem('wyrdforge_cp_fighter', JSON.stringify(COST_PROFILE));
     localStorage.setItem('wyrdforge_fb',          JSON.stringify(FIGHTER_BASELINE));
+    cp_recalcAllFighterCosts();
     const ind=document.getElementById('cp-f-saved');
     if(ind){ ind.textContent='✓ Saved'; setTimeout(()=>ind.textContent='',2000); }
   }
@@ -1655,14 +2189,102 @@ function cp_save(which){
     localStorage.setItem('wyrdforge_cp_weapon',  JSON.stringify(WEAPON_COST_PROFILE));
     localStorage.setItem('wyrdforge_wb_melee',   JSON.stringify(WEAPON_BASELINE_MELEE));
     localStorage.setItem('wyrdforge_wb_ranged',  JSON.stringify(WEAPON_BASELINE_RANGED));
+    cp_recalcAllWeaponCosts();
     const ind=document.getElementById('cp-w-saved');
     if(ind){ ind.textContent='✓ Saved'; setTimeout(()=>ind.textContent='',2000); }
   }
 }
 
+/** Keyword cost rows: race keywords, archetype keywords, then any other keyword that has a cost. */
+function kc_render(){
+  const wrap=document.getElementById('kc-rows');
+  if(!wrap) return;
+  const esc=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  const race=[...new Set(keywords.race.map(k=>String(k).toUpperCase()))];
+  const arch=[...new Set(keywords.archetype.map(k=>String(k).toUpperCase()))].filter(k=>!race.includes(k));
+  const other=Object.keys(KEYWORD_COSTS).filter(k=>!race.includes(k)&&!arch.includes(k));
+  const section=(label,list)=> list.length ? `<div class="cp-section-label">${label}</div>`+
+    list.sort().map(k=>`<div class="cp-row"><span class="cp-label">${esc(k)}</span><input class="cp-input" type="number" step="5" data-kw="${esc(k)}" value="${KEYWORD_COSTS[k]||0}" /></div>`).join('') : '';
+  wrap.innerHTML = section('Race',race) + section('Archetype',arch) + section('Other',other)
+    || '<div class="cp-card-hint">No keywords yet. Add race or archetype keywords to a fighter first.</div>';
+}
+function kc_save(){
+  if(IS_PUBLIC) return;
+  const kc={};
+  document.querySelectorAll('#kc-rows input[data-kw]').forEach(el=>{ kc[el.dataset.kw]=parseFloat(el.value)||0; });
+  KEYWORD_COSTS=normalizeKeywordCosts(kc);
+  localStorage.setItem('wyrdforge_keyword_costs', JSON.stringify(KEYWORD_COSTS));
+  cp_recalcAllFighterCosts();
+  kc_render();
+  const ind=document.getElementById('cp-k-saved');
+  if(ind){ ind.textContent='✓ Saved'; setTimeout(()=>ind.textContent='',2000); }
+}
+
+/** Hired swords have hand-set prices and are never repriced. Faction counts as well as fighter_type. */
+function isHiredSword(f){ return !!f && (f.fighter_type==='hired-sword' || f.faction==='hired-sword'); }
+
+/** Same maths as calcCost() in the fighter editor, including keyword costs and power level. */
+function formulaFighterCost(f){
+  const B=FIGHTER_BASELINE;
+  const kw=[...(f.race||[]),...(f.keywords||[])].reduce((s,k)=>s+(KEYWORD_COSTS[k]||0),0);
+  return Math.max(0,
+    COST_PROFILE.base+
+    ((f.move   ??B.move)   -B.move)   *COST_PROFILE.move+
+    ((f.fight  ??B.fight)  -B.fight)  *COST_PROFILE.fight+
+    ((f.shoot  ??B.shoot)  -B.shoot)  *COST_PROFILE.shoot+
+    ((f.defense??B.defense)-B.defense)*COST_PROFILE.defense+
+    (((f.health??B.health) -B.health)/2)*COST_PROFILE.health+
+    (B.bravery-(f.bravery??B.bravery))*COST_PROFILE.bravery+
+    (f.power_level??0)+
+    kw
+  );
+}
+
+/** Same maths as calcWeaponCost() in the weapon editor, including power level. */
+function formulaWeaponCost(w){
+  const WB = weaponIsRanged(w.type) ? WEAPON_BASELINE_RANGED : WEAPON_BASELINE_MELEE;
+  const rangeIncrement = weaponIsRanged(w.type) ? 6 : 1;
+  const ruleCost = (w.special_rules||[]).reduce((s,rid)=>{
+    const r=weaponRules.find(r=>r.id===rid); return s+(r?.cost||0);
+  },0);
+  const maxRange = parseWeaponRange(w.range).max;
+  const statCost =
+    ((maxRange/rangeIncrement) - WB.range/rangeIncrement) * WEAPON_COST_PROFILE.range +
+    (w.attacks - WB.attacks) * WEAPON_COST_PROFILE.attacks +
+    (w.hit     - WB.hit)     * WEAPON_COST_PROFILE.hit +
+    (w.crit    - WB.crit)    * WEAPON_COST_PROFILE.crit;
+  return Math.max(0, WEAPON_COST_PROFILE.base + statCost + ruleCost + (w.power_level??0));
+}
+
+/** List price changes and only apply them if the user confirms. Returns true if applied. */
+function confirmPriceChanges(kind, changes){
+  if(!changes.length) return false;
+  const lines=changes.slice(0,25).map(c=>`  ${c.name}: ${c.from} → ${c.to}`).join('\n');
+  const more=changes.length>25?`\n  …and ${changes.length-25} more`:'';
+  return confirm(`Recalculate ${kind} prices from the cost profile?\n\n${changes.length} ${kind} would change:\n${lines}${more}\n\nCancel keeps all current prices.`);
+}
+
+function cp_recalcAllFighterCosts(){
+  const changes=fighters.filter(f=>!isHiredSword(f) && formulaFighterCost(f)!==f.cost)
+    .map(f=>({name:f.name||f.id, from:f.cost, to:formulaFighterCost(f)}));
+  if(!confirmPriceChanges('fighter', changes)) return;
+  fighters=fighters.map(f=> isHiredSword(f) ? f : {...f, cost:formulaFighterCost(f)});
+  persist(); fighters_render();
+  if(document.getElementById('fighter-panel').classList.contains('open')) fighters_updateCost();
+}
+
+function cp_recalcAllWeaponCosts(){
+  const changes=weapons.filter(w=>formulaWeaponCost(w)!==w.cost)
+    .map(w=>({name:w.name||w.id, from:w.cost, to:formulaWeaponCost(w)}));
+  if(!confirmPriceChanges('weapon', changes)) return;
+  weapons=weapons.map(w=>({...w, cost:formulaWeaponCost(w)}));
+  persist(); weapons_render();
+  if(document.getElementById('weapon-panel').classList.contains('open')) weapons_updateCost();
+}
+
 function cp_export(){
   const data={
-    fighter:{ base_cost:COST_PROFILE.base, baselines:FIGHTER_BASELINE, costs:{ move:COST_PROFILE.move, fight:COST_PROFILE.fight, shoot:COST_PROFILE.shoot, defense:COST_PROFILE.defense, health:COST_PROFILE.health, bravery:COST_PROFILE.bravery } },
+    fighter:{ base_cost:COST_PROFILE.base, baselines:FIGHTER_BASELINE, costs:{ move:COST_PROFILE.move, fight:COST_PROFILE.fight, shoot:COST_PROFILE.shoot, defense:COST_PROFILE.defense, health:COST_PROFILE.health, bravery:COST_PROFILE.bravery }, keyword_costs:KEYWORD_COSTS },
     weapon:{ base_cost:WEAPON_COST_PROFILE.base, baselines_melee:WEAPON_BASELINE_MELEE, baselines_ranged:WEAPON_BASELINE_RANGED, costs:{ range:WEAPON_COST_PROFILE.range, attacks:WEAPON_COST_PROFILE.attacks, hit:WEAPON_COST_PROFILE.hit, crit:WEAPON_COST_PROFILE.crit } },
   };
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
@@ -1673,29 +2295,30 @@ function cp_export(){
 // DATA EXPORT / IMPORT (ZIP)
 // ══════════════════════════════════════════
 async function data_exportAll(){
-  // Flush any pending debounced fighter save before exporting
-  if(fi_saveTimer){ clearTimeout(fi_saveTimer); fi_saveTimer=null; fighters_save(); }
-  const zip = new JSZip();
   const date = new Date().toISOString().slice(0,10);
+  const name = prompt('Export name:', `wyrdforge-${date}`);
+  if(name===null) return;
+  const zip = new JSZip();
   zip.file('factions.json',     JSON.stringify(factions,     null,2));
-  zip.file('fighters.json',     JSON.stringify(fighters,     null,2));
+  zip.file('fighters.json',     JSON.stringify(fighters, null,2));
   zip.file('weapons.json',      JSON.stringify(weapons,      null,2));
   zip.file('weapon-rules.json', JSON.stringify(weaponRules,  null,2));
   zip.file('items.json',        JSON.stringify(items,        null,2));
   zip.file('abilities.json',    JSON.stringify(abilities,    null,2));
   zip.file('keywords.json',     JSON.stringify(keywords,     null,2));
   zip.file('cost-profiles.json', JSON.stringify({
-    fighter:        { base_cost:COST_PROFILE.base,        baselines:FIGHTER_BASELINE,       costs:{ move:COST_PROFILE.move, fight:COST_PROFILE.fight, shoot:COST_PROFILE.shoot, defense:COST_PROFILE.defense, health:COST_PROFILE.health, bravery:COST_PROFILE.bravery } },
+    fighter:        { base_cost:COST_PROFILE.base,        baselines:FIGHTER_BASELINE,       costs:{ move:COST_PROFILE.move, fight:COST_PROFILE.fight, shoot:COST_PROFILE.shoot, defense:COST_PROFILE.defense, health:COST_PROFILE.health, bravery:COST_PROFILE.bravery }, keyword_costs:KEYWORD_COSTS },
     weapon:         { base_cost:WEAPON_COST_PROFILE.base, baselines_melee:WEAPON_BASELINE_MELEE, baselines_ranged:WEAPON_BASELINE_RANGED, costs:{ range:WEAPON_COST_PROFILE.range, attacks:WEAPON_COST_PROFILE.attacks, hit:WEAPON_COST_PROFILE.hit, crit:WEAPON_COST_PROFILE.crit } },
   }, null, 2));
   const blob = await zip.generateAsync({type:'blob'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `wyrdforge-${date}.zip`;
+  a.download = `${name||`wyrdforge-${date}`}.zip`;
   a.click();
 }
 
 async function data_importAll(input){
+  if(IS_PUBLIC) return;
   const file = input.files[0]; if(!file) return;
   try {
     const zip = await JSZip.loadAsync(file);
@@ -1714,18 +2337,6 @@ async function data_importAll(input){
       }
       return null;
     };
-    if(!confirm('This will replace all current data with the imported files. Continue?')) { input.value=''; return; }
-    await data_load(read);
-    showView('factions');
-    input.value='';
-  } catch(err) {
-    alert('Import failed: '+err.message);
-    input.value='';
-  }
-}
-
-// Replace all data with what read(...fileNames) returns, and save it
-async function data_load(read){
     const asArray = (data) => {
       if(Array.isArray(data)) return data;
       if(data && typeof data === 'object') return Object.values(data);
@@ -1738,17 +2349,25 @@ async function data_load(read){
     };
     const normalizeFighter = (fi) => {
       if(!fi || typeof fi !== 'object') return null;
+      let defaultEquipment=fi.default_equipment;
+      if(!Array.isArray(defaultEquipment)||!defaultEquipment.length){
+        const nw=(fi.natural_weapon??'').toString().trim();
+        defaultEquipment=nw?[`weapon:${nw}`]:[];
+      }
       return {
         ...fi,
         id: (fi.id ?? '').toString(),
         name: (fi.name ?? 'Untitled').toString(),
+        fighter_type: fi.fighter_type==='hired-sword'?'hired-sword':'regular',
         faction: (fi.faction ?? '').toString(),
-        natural_weapon: (fi.natural_weapon ?? '').toString(),
+        default_equipment: defaultEquipment,
         race: normalizeTags(fi.race),
         keywords: normalizeTags(fi.keywords),
         faction_ability_ids: normalizeTags(fi.faction_ability_ids),
+        ...(fi.optional_ability_ids!==undefined ? { optional_ability_ids: normalizeTags(fi.optional_ability_ids) } : {}),
       };
     };
+    if(!confirm('This will replace all current data with the imported files. Continue?')) { input.value=''; return; }
     factions    = asArray(await read('factions.json')) || factions;
     const importedFighters = asArray(await read('fighters.json', 'fighter-types.json'));
     fighters    = importedFighters ? importedFighters.map(normalizeFighter).filter(Boolean) : fighters;
@@ -1760,21 +2379,28 @@ async function data_load(read){
       const s = typeof cat === 'string' ? cat : '';
       if(s === 'specialization') return 'strength';
       if(s === 'faction') return 'unique';
-      if(s === 'unique' || ABILITY_STAT_KEYS.includes(s)) return s;
+      if(s === 'unique' || ABILITY_STAT_KEYS.includes(s) || ABILITY_SPECIAL_CATEGORIES[s]) return s;
       if(factions.some(f=>f.id===s)) return s;
       return 'unique';
     };
     const normalizeAbility = (a) => {
       if(!a || typeof a !== 'object') return null;
       const t = a.ability_type;
-      const ability_type = ['trait','reaction','double','triple','quad'].includes(t) ? t : 'trait';
-      return {
+      const ability_type = ['trait','reaction','double','triple','quad','injury','mutation'].includes(t) ? t : 'trait';
+      const out = {
         id: (a.id ?? '').toString(),
         name: (a.name ?? 'Untitled').toString(),
         category: normalizeAbilityCategory(a.category),
         ability_type,
         description: (a.description ?? '').toString(),
       };
+      const modifiers = normalizeAbilityModifiers(a.modifiers ?? a.effects); // "effects" = legacy name
+      if(modifiers) out.modifiers = modifiers;
+      if(a.faction_rule === true) out.faction_rule = true;
+      if(a.magical === true && ABILITY_MAGICAL_TYPES.includes(ability_type)) out.magical = true;
+      const randomizer = (a.randomizer ?? '').toString().trim();
+      if(randomizer) out.randomizer = randomizer;
+      return out;
     };
     abilities   = importedAbilities ? importedAbilities.map(normalizeAbility).filter(Boolean) : abilities;
     const kw = await read('keywords.json');
@@ -1783,38 +2409,17 @@ async function data_load(read){
     }
     const cp    = await read('cost-profiles.json');
     if(cp){
-      if(cp.fighter) { Object.assign(COST_PROFILE, cp.fighter.costs||{}); Object.assign(FIGHTER_BASELINE, cp.fighter.baselines||{}); COST_PROFILE.base=cp.fighter.base_cost??COST_PROFILE.base; }
+      if(cp.fighter) { Object.assign(COST_PROFILE, cp.fighter.costs||{}); Object.assign(FIGHTER_BASELINE, cp.fighter.baselines||{}); COST_PROFILE.base=cp.fighter.base_cost??COST_PROFILE.base; if(cp.fighter.keyword_costs) KEYWORD_COSTS=normalizeKeywordCosts(cp.fighter.keyword_costs); }
       if(cp.weapon)  { Object.assign(WEAPON_COST_PROFILE, cp.weapon.costs||{}); Object.assign(WEAPON_BASELINE_MELEE, cp.weapon.baselines_melee||{}); Object.assign(WEAPON_BASELINE_RANGED, cp.weapon.baselines_ranged||{}); WEAPON_COST_PROFILE.base=cp.weapon.base_cost??WEAPON_COST_PROFILE.base; }
+      persistCostProfiles();
     }
     pinnedWeapons = new Set();
     persist();
-    localStorage.setItem('wyrdforge_cp_fighter', JSON.stringify(COST_PROFILE));
-    localStorage.setItem('wyrdforge_fb',         JSON.stringify(FIGHTER_BASELINE));
-    localStorage.setItem('wyrdforge_cp_weapon',  JSON.stringify(WEAPON_COST_PROFILE));
-    localStorage.setItem('wyrdforge_wb_melee',   JSON.stringify(WEAPON_BASELINE_MELEE));
-    localStorage.setItem('wyrdforge_wb_ranged',  JSON.stringify(WEAPON_BASELINE_RANGED));
-    localStorage.setItem('wyrdforge_pinned_weapons', '[]');
-}
-
-// First visit: start with the game data that ships with the site.
-// Never runs once this browser has saved data. Opened as a local file,
-// browsers block the fetch, so the app starts empty and Import all works as usual.
-const STARTER_DATA = 'wyrdforge-2026-03-24/';
-const STARTER_FILES = ['factions.json','fighters.json','weapons.json','weapon-rules.json','items.json','abilities.json','keywords.json','cost-profiles.json'];
-async function data_loadStarter(){
-  if(localStorage.getItem('wyrdforge_factions')!==null || location.protocol==='file:') return;
-  try {
-    // Fetch everything before changing anything, so a failure can't leave half the data
-    const loaded = new Map(await Promise.all(STARTER_FILES.map(async name=>{
-      const res = await fetch(STARTER_DATA+name);
-      if(!res.ok) throw new Error(name+': '+res.status);
-      return [name, await res.json()];
-    })));
-    if(localStorage.getItem('wyrdforge_factions')!==null) return; // edited while loading
-    await data_load(async (...names)=>loaded.get(names.find(n=>loaded.has(n))) ?? null);
-    showView(document.querySelector('.view.active').id.replace('view-',''));
+    showView('factions');
+    input.value='';
   } catch(err) {
-    console.error('Could not load starter data:', err);
+    alert('Import failed: '+err.message);
+    input.value='';
   }
 }
 
@@ -1835,9 +2440,137 @@ function toggleTheme(){
   localStorage.setItem('wyrdforge_theme', next);
   applyTheme(next);
 }
-factions_render();
-lucide.createIcons();
-data_loadStarter();
+
+/** Seed for the one-time merge in init() (same entries as appended to data/*.json). */
+const MUTINJ_SEED = {"abilities": [{"id": "wyrdlung-rot", "name": "Wyrdlung Rot", "category": "unique", "ability_type": "injury", "description": "This fighter can only make one Move action per battle round."}, {"id": "crippled-leg", "name": "Crippled leg", "category": "unique", "ability_type": "injury", "description": "Subtract 1 from this fighter’s Move characteristic."}, {"id": "damaged-sword-arm", "name": "Damaged Sword Arm", "category": "unique", "ability_type": "injury", "description": "Subtract 1 from this fighter’s Fight characteristic."}, {"id": "devastated-eye", "name": "Devastated eye", "category": "unique", "ability_type": "injury", "description": "Subtract 1 from this fighter’s Shoot characteristic."}, {"id": "festering-wound", "name": "Festering wound", "category": "unique", "ability_type": "injury", "description": "Subtract 4 from this fighter’s Health characteristic. If this results in a Health characteristic of 0, they die."}, {"id": "nervous-tick", "name": "Nervous tick", "category": "unique", "ability_type": "injury", "description": "Add 1 to this fighter’s Bravery characteristic."}, {"id": "stupidity", "name": "Stupidity", "category": "unique", "ability_type": "injury", "description": "Unless activated within 3” of a visible friendly `Hero` or enemy fighter, roll a die. On a 1-4, this fighter makes a Wait action. On a 5+, this fighter may activate as normal."}, {"id": "hallucinations", "name": "Hallucinations", "category": "unique", "ability_type": "injury", "description": "To this fighter, all enemy fighters are `Terrifying`."}, {"id": "claustrophobia", "name": "Claustrophobia", "category": "unique", "ability_type": "injury", "description": "When this fighter is activated or ends a move action underneath a platform, it must pass a Bravery test or become panicked."}, {"id": "alcoholic", "name": "Alcoholic", "category": "unique", "ability_type": "injury", "description": "This fighter cannot make reactions."}, {"id": "sticky-fingers", "name": "Sticky Fingers", "category": "unique", "ability_type": "injury", "description": "Before collecting income in the aftermath sequence, roll a dice. On a 1-3, reduce the amount of Wyrdstone Shards delivered to your faction by 1 (to a minimum of 0)."}, {"id": "paranoia", "name": "Paranoia", "category": "unique", "ability_type": "injury", "description": "This fighter counts as panicked while within 1” of friendly fighters."}, {"id": "mutation-vessel-of-the-gods", "name": "Vessel of the Gods", "category": "unique", "ability_type": "trait", "description": "When this fighter is deployed to the battlefield, you may add an additional wyrd dice to your saved wyrd dice."}, {"id": "mutation-deformed-wings", "name": "Deformed Wings", "category": "unique", "ability_type": "trait", "description": "Once per battle round, when this fighter makes a move action, it may count as flying; however, when flying, they cannot move vertically upwards more than 3\". In addition, this fighter does not suffer damage when falling, regardless of the distance."}, {"id": "mutation-black-blood", "name": "Black Blood", "category": "unique", "ability_type": "trait", "description": "Whenever this fighter is allocated damage from an attack action that scored a critical hit, allocate 1 damage to every visible fighter within 1”."}, {"id": "mutation-temporal-instability", "name": "Temporal Instability", "category": "unique", "ability_type": "trait", "description": "Once per battle round, when this fighter makes a Move action, you may subtract 2 from their Move characteristic to treat an obstacle as insignificant terrain."}, {"id": "mutation-horrific-appearance", "name": "Horrific Appearance", "category": "unique", "ability_type": "trait", "description": "This fighter gains the `Terrifying` keyword."}, {"id": "mutation-cloud-of-flies", "name": "Cloud of Flies", "category": "unique", "ability_type": "trait", "description": "Subtract 1 from the Fight and Shoot characteristics (to a minimum of 1) of all fighters within 2” of this fighter."}, {"id": "mutation-metabolic-overdrive", "name": "Metabolic Overdrive", "category": "unique", "ability_type": "trait", "description": "Once per battle round, this fighter can make a free move action. If it does, allocate D3 damage points to this fighter."}, {"id": "mutation-rapid-regeneration", "name": "Rapid Regeneration", "category": "unique", "ability_type": "trait", "description": "Each time this fighter is activated, you can remove D3 damage points allocated to them."}, {"id": "mutation-daemonic-chitin", "name": "Daemonic Chitin", "category": "unique", "ability_type": "trait", "description": "Add 1 to this fighter's Armour characteristic."}], "weapons": [{"id": "mutation-tentacles", "name": "Tentacles", "type": "mutated", "range": 2, "attacks": 3, "hit": 2, "crit": 3, "special_rules": ["whipcrack"], "cost": 25}, {"id": "mutation-great-claw", "name": "Great Claw", "type": "mutated", "range": 1, "attacks": 2, "hit": 3, "crit": 4, "special_rules": ["pierce-3", "brutal"], "cost": 55}, {"id": "mutation-scorpion-tail", "name": "Scorpion Tail", "type": "mutated", "range": 1, "attacks": 1, "hit": 3, "crit": 6, "special_rules": ["pierce-1", "poisoned"], "cost": 35}], "weaponRules": [{"id": "pierce-3", "name": "Pierce 3", "description": "When making attack actions with this weapon for the purpose of the Mathhammer damage calculator, reduce the target's Armour by 3 (to a minimum of 0) before working out damage.", "effect": {"characteristic": "pierce", "bonus": 3, "conditional": false}, "cost": 35}, {"id": "brutal", "name": "Brutal", "description": "Melee attack actions made with this weapon ignore the Parry weapon rule.", "effect": null, "cost": 5}, {"id": "poisoned", "name": "Poisoned", "description": "When making an attack action with this weapon, if any damage is allocated to the target, they are poisoned. When a poisoned fighter is activated, roll a dice. On a 1, the fighter is no longer poisoned. On a 2+, allocate 2 damage points to that fighter.", "effect": null, "cost": 10}]};
+
+async function init(){
+  document.body.classList.toggle('public-mode', IS_PUBLIC);
+  HIT_TABLE_MODE = localStorage.getItem('wyrdforge_hit_table') || 'v1';
+  if(IS_LOCAL){
+    // Load the author's working copy from localStorage.
+    for(const k in KINDS) KINDS[k].set(JSON.parse(localStorage.getItem(KINDS[k].ls)||'[]'));
+    keywords = normalizeKeywords(JSON.parse(localStorage.getItem('wyrdforge_keywords')||'null'));
+    COST_PROFILE           = {..._defaultCP,       ...JSON.parse(localStorage.getItem('wyrdforge_cp_fighter')||'{}')};
+    WEAPON_COST_PROFILE    = {..._defaultWCP,      ...JSON.parse(localStorage.getItem('wyrdforge_cp_weapon')||'{}')};
+    WEAPON_BASELINE_MELEE  = {..._defaultWB_melee, ...JSON.parse(localStorage.getItem('wyrdforge_wb_melee')||'{}')};
+    WEAPON_BASELINE_RANGED = {..._defaultWB_ranged,...JSON.parse(localStorage.getItem('wyrdforge_wb_ranged')||'{}')};
+    FIGHTER_BASELINE       = {..._defaultFB,       ...JSON.parse(localStorage.getItem('wyrdforge_fb')||'{}')};
+    const savedKC = localStorage.getItem('wyrdforge_keyword_costs');
+    KEYWORD_COSTS = savedKC ? normalizeKeywordCosts(JSON.parse(savedKC)) : {..._defaultKC};
+    WEAPON_BASELINE = WEAPON_BASELINE_MELEE;
+    // One-time migrations (repo JSON is already migrated at export time, so public skips these).
+    if(!localStorage.getItem('wyrdforge_abilities_cat_v2')){
+      abilities = normalizeSeededAbilities(abilities);
+      localStorage.setItem('wyrdforge_abilities', JSON.stringify(abilities));
+      localStorage.setItem('wyrdforge_abilities_cat_v2','1');
+    }
+    if(!localStorage.getItem('wyrdforge_v2_bravery')){
+      if(typeof FIGHTER_BASELINE.bravery==='number' && FIGHTER_BASELINE.bravery<=4) FIGHTER_BASELINE.bravery+=2;
+      localStorage.setItem('wyrdforge_fb', JSON.stringify(FIGHTER_BASELINE));
+      localStorage.setItem('wyrdforge_v2_bravery','1');
+    }
+    if(!localStorage.getItem('wyrdforge_bravery_reset')){
+      fighters = fighters.map(f=>({...f, bravery:5}));
+      localStorage.setItem('wyrdforge_fighters', JSON.stringify(fighters));
+      localStorage.setItem('wyrdforge_bravery_reset','1');
+    }
+    // Seed from repo data on a completely fresh install.
+    const empty = !factions.length && !fighters.length && !weapons.length && !weaponRules.length && !items.length && !abilities.length;
+    if(empty){
+      const seed = await seedFromRepo();
+      if(seed.factions)    factions    = seed.factions;
+      if(seed.fighters)    fighters    = normalizeSeededFighters(seed.fighters);
+      if(seed.weapons)     weapons     = seed.weapons;
+      if(seed.weaponRules) weaponRules = seed.weaponRules;
+      if(seed.items)       items       = seed.items;
+      if(seed.abilities)   abilities   = normalizeSeededAbilities(seed.abilities);
+      if(seed.keywords)    keywords    = mergeKeywords(keywords, seed.keywords);
+      applyCostProfilesFromFile(seed.costProfiles);
+      persist(); persistCostProfiles();
+    }
+    // One-time, additive: add the mutation/injury abilities, mutation weapons and their weapon rules
+    // to an existing working copy (the data/*.json files only seed a fresh install, and fetch() fails on file://).
+    // Only ids that are missing are added; nothing existing is changed or removed.
+    if(!localStorage.getItem('wyrdforge_mutinj_v1')){
+      if(!empty){
+        const addMissing=(list,extra)=>{ const have=new Set(list.map(x=>String(x.id))); extra.forEach(x=>{ if(!have.has(String(x.id))) list.push(x); }); };
+        addMissing(weaponRules, MUTINJ_SEED.weaponRules);
+        addMissing(weapons,     MUTINJ_SEED.weapons);
+        addMissing(abilities,   MUTINJ_SEED.abilities);
+        persist();
+      }
+      localStorage.setItem('wyrdforge_mutinj_v1','1');
+    }
+    // One-time: injuries get their own ability type instead of Trait.
+    if(!localStorage.getItem('wyrdforge_injury_type_v1')){
+      abilities.forEach(a=>{ if(a&&a.category==='injuries') a.ability_type='injury'; });
+      persist();
+      localStorage.setItem('wyrdforge_injury_type_v1','1');
+    }
+    // One-time: mutations get their own ability type instead of Trait.
+    if(!localStorage.getItem('wyrdforge_mutation_type_v1')){
+      abilities.forEach(a=>{ if(a&&(a.category==='mutations'||String(a.id).startsWith('mutation-'))) a.ability_type='mutation'; });
+      persist();
+      localStorage.setItem('wyrdforge_mutation_type_v1','1');
+    }
+    // (Retired: mutations and injuries used to be folded into Universal here; they now keep their own categories.)
+    // One-time: undo the short-lived keyword → rule faction rows; every rule they listed goes back into faction_ability_ids.
+    if(!localStorage.getItem('wyrdforge_faction_abilities_reverted_v1')){
+      factions = factions.map(f=>{
+        if(!f || typeof f!=='object' || !('faction_abilities' in f)) return f;
+        const {faction_abilities, ...rest} = f;
+        const ids = (Array.isArray(faction_abilities)?faction_abilities:[]).map(x=>x&&x.ability_id).filter(Boolean).map(String);
+        return {...rest, faction_ability_ids:[...new Set([...(rest.faction_ability_ids||[]).map(String), ...ids])]};
+      });
+      persist();
+      localStorage.setItem('wyrdforge_faction_abilities_reverted_v1','1');
+    }
+    // One-time: ability "effects" were renamed to "modifiers".
+    if(!localStorage.getItem('wyrdforge_ability_modifiers_rename_v1')){
+      abilities.forEach(a=>{ if(a && a.effects){ if(!a.modifiers) a.modifiers=a.effects; delete a.effects; } });
+      persist();
+      localStorage.setItem('wyrdforge_ability_modifiers_rename_v1','1');
+    }
+    // One-time: machine-readable modifiers for abilities with permanent, unconditional stat/keyword changes,
+    // plus the injury table's Horrible Scars. Only fills abilities that have no modifiers yet.
+    if(!localStorage.getItem('wyrdforge_ability_effects_v1')){
+      const ABILITY_MODIFIERS_SEED = {
+        'mutation-daemonic-chitin':     [{characteristic:'defense', modifier:1}],
+        'tough-as-nails':               [{characteristic:'health',  modifier:4}],
+        'crippled-leg':                 [{characteristic:'move',    modifier:-1}],
+        'damaged-sword-arm':            [{characteristic:'fight',   modifier:-1}],
+        'devastated-eye':               [{characteristic:'shoot',   modifier:-1}],
+        'festering-wound':              [{characteristic:'health',  modifier:-4}],
+        'nervous-tick':                 [{characteristic:'bravery', modifier:1}],
+        'fearsome':                     [{keyword:'TERRIFYING'}],
+        'mutation-horrific-appearance': [{keyword:'TERRIFYING'}],
+      };
+      abilities.forEach(a=>{ if(a && ABILITY_MODIFIERS_SEED[a.id] && !a.modifiers) a.modifiers=ABILITY_MODIFIERS_SEED[a.id]; });
+      if(!abilities.some(a=>a&&a.id==='horrible-scars')){
+        abilities.push({id:'horrible-scars', name:'Horrible Scars', category:'unique', ability_type:'trait', description:'This fighter gains the `Terrifying` keyword.', modifiers:[{keyword:'TERRIFYING'}]});
+      }
+      persist();
+      localStorage.setItem('wyrdforge_ability_effects_v1','1');
+    }
+  } else {
+    // PUBLIC: canonical data comes fresh from the repo each load; user additions overlay it.
+    const seed = await seedFromRepo();
+    canonical.factions    = seed.factions    || [];
+    canonical.fighters    = normalizeSeededFighters(seed.fighters);
+    canonical.weapons     = seed.weapons     || [];
+    canonical.weaponRules = seed.weaponRules || [];
+    canonical.items       = seed.items       || [];
+    canonical.abilities   = normalizeSeededAbilities(seed.abilities);
+    for(const k in KINDS) canonicalIds[k] = new Set((canonical[k]||[]).map(x=>String(x.id)));
+    applyCostProfilesFromFile(seed.costProfiles);
+    keywords = mergeKeywords(seed.keywords, JSON.parse(localStorage.getItem('wyrdforge_user_keywords')||'null'));
+    rebuild();
+  }
+  factions_render();
+  lucide.createIcons();
+}
+init();
 
 // Fighter tab switching
 function fighters_switchTab(name){
@@ -1849,6 +2582,17 @@ function fighters_switchTab(name){
 document.getElementById('fitab-btn-characteristics').onclick=()=>fighters_switchTab('characteristics');
 document.getElementById('fitab-btn-keywords').onclick=()=>fighters_switchTab('keywords');
 document.getElementById('fitab-btn-abilities').onclick=()=>fighters_switchTab('abilities');
+
+// Weapon tab switching
+function weapons_switchTab(name){
+  document.querySelectorAll('#weapon-panel .tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('#weapon-panel .tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('wtab-'+name).classList.add('active');
+  document.getElementById('wtab-btn-'+name).classList.add('active');
+  if(name==='damage' && !wd_rolls.length) wd_roll();
+}
+document.getElementById('wtab-btn-characteristics').onclick=()=>weapons_switchTab('characteristics');
+document.getElementById('wtab-btn-damage').onclick=()=>weapons_switchTab('damage');
 
 // Race & Keywords tag inputs
 (function(){

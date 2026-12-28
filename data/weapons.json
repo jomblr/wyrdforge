@@ -292,5 +292,46 @@
     "crit": 3,
     "special_rules": [],
     "cost": 5
+  },
+  {
+    "id": "mutation-tentacles",
+    "name": "Tentacles",
+    "type": "mutated",
+    "range": 2,
+    "attacks": 3,
+    "hit": 2,
+    "crit": 3,
+    "special_rules": [
+      "whipcrack"
+    ],
+    "cost": 25
+  },
+  {
+    "id": "mutation-great-claw",
+    "name": "Great Claw",
+    "type": "mutated",
+    "range": 1,
+    "attacks": 2,
+    "hit": 3,
+    "crit": 4,
+    "special_rules": [
+      "pierce-3",
+      "brutal"
+    ],
+    "cost": 55
+  },
+  {
+    "id": "mutation-scorpion-tail",
+    "name": "Scorpion Tail",
+    "type": "mutated",
+    "range": 1,
+    "attacks": 1,
+    "hit": 3,
+    "crit": 6,
+    "special_rules": [
+      "pierce-1",
+      "poisoned"
+    ],
+    "cost": 35
   }
 ]

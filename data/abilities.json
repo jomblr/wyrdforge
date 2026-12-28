@@ -313,5 +313,152 @@
     "category": "wits",
     "ability_type": "triple",
     "description": "Friendly fighters within 6\" of this fighter are no longer panicked, and do not have to take panic tests until the end of the battleround."
+  },
+  {
+    "id": "wyrdlung-rot",
+    "name": "Wyrdlung Rot",
+    "category": "unique",
+    "ability_type": "injury",
+    "description": "This fighter can only make one Move action per battle round."
+  },
+  {
+    "id": "crippled-leg",
+    "name": "Crippled leg",
+    "category": "unique",
+    "ability_type": "injury",
+    "description": "Subtract 1 from this fighter’s Move characteristic."
+  },
+  {
+    "id": "damaged-sword-arm",
+    "name": "Damaged Sword Arm",
+    "category": "unique",
+    "ability_type": "injury",
+    "description": "Subtract 1 from this fighter’s Fight characteristic."
+  },
+  {
+    "id": "devastated-eye",
+    "name": "Devastated eye",
+    "category": "unique",
+    "ability_type": "injury",
+    "description": "Subtract 1 from this fighter’s Shoot characteristic."
+  },
+  {
+    "id": "festering-wound",
+    "name": "Festering wound",
+    "category": "unique",
+    "ability_type": "injury",
+    "description": "Subtract 4 from this fighter’s Health characteristic. If this results in a Health characteristic of 0, they die."
+  },
+  {
+    "id": "nervous-tick",
+    "name": "Nervous tick",
+    "category": "unique",
+    "ability_type": "injury",
+    "description": "Add 1 to this fighter’s Bravery characteristic."
+  },
+  {
+    "id": "stupidity",
+    "name": "Stupidity",
+    "category": "unique",
+    "ability_type": "injury",
+    "description": "Unless activated within 3” of a visible friendly `Hero` or enemy fighter, roll a die. On a 1-4, this fighter makes a Wait action. On a 5+, this fighter may activate as normal."
+  },
+  {
+    "id": "hallucinations",
+    "name": "Hallucinations",
+    "category": "unique",
+    "ability_type": "injury",
+    "description": "To this fighter, all enemy fighters are `Terrifying`."
+  },
+  {
+    "id": "claustrophobia",
+    "name": "Claustrophobia",
+    "category": "unique",
+    "ability_type": "injury",
+    "description": "When this fighter is activated or ends a move action underneath a platform, it must pass a Bravery test or become panicked."
+  },
+  {
+    "id": "alcoholic",
+    "name": "Alcoholic",
+    "category": "unique",
+    "ability_type": "injury",
+    "description": "This fighter cannot make reactions."
+  },
+  {
+    "id": "sticky-fingers",
+    "name": "Sticky Fingers",
+    "category": "unique",
+    "ability_type": "injury",
+    "description": "Before collecting income in the aftermath sequence, roll a dice. On a 1-3, reduce the amount of Wyrdstone Shards delivered to your faction by 1 (to a minimum of 0)."
+  },
+  {
+    "id": "paranoia",
+    "name": "Paranoia",
+    "category": "unique",
+    "ability_type": "injury",
+    "description": "This fighter counts as panicked while within 1” of friendly fighters."
+  },
+  {
+    "id": "mutation-vessel-of-the-gods",
+    "name": "Vessel of the Gods",
+    "category": "unique",
+    "ability_type": "trait",
+    "description": "When this fighter is deployed to the battlefield, you may add an additional wyrd dice to your saved wyrd dice."
+  },
+  {
+    "id": "mutation-deformed-wings",
+    "name": "Deformed Wings",
+    "category": "unique",
+    "ability_type": "trait",
+    "description": "Once per battle round, when this fighter makes a move action, it may count as flying; however, when flying, they cannot move vertically upwards more than 3\". In addition, this fighter does not suffer damage when falling, regardless of the distance."
+  },
+  {
+    "id": "mutation-black-blood",
+    "name": "Black Blood",
+    "category": "unique",
+    "ability_type": "trait",
+    "description": "Whenever this fighter is allocated damage from an attack action that scored a critical hit, allocate 1 damage to every visible fighter within 1”."
+  },
+  {
+    "id": "mutation-temporal-instability",
+    "name": "Temporal Instability",
+    "category": "unique",
+    "ability_type": "trait",
+    "description": "Once per battle round, when this fighter makes a Move action, you may subtract 2 from their Move characteristic to treat an obstacle as insignificant terrain."
+  },
+  {
+    "id": "mutation-horrific-appearance",
+    "name": "Horrific Appearance",
+    "category": "unique",
+    "ability_type": "trait",
+    "description": "This fighter gains the `Terrifying` keyword."
+  },
+  {
+    "id": "mutation-cloud-of-flies",
+    "name": "Cloud of Flies",
+    "category": "unique",
+    "ability_type": "trait",
+    "description": "Subtract 1 from the Fight and Shoot characteristics (to a minimum of 1) of all fighters within 2” of this fighter."
+  },
+  {
+    "id": "mutation-metabolic-overdrive",
+    "name": "Metabolic Overdrive",
+    "category": "unique",
+    "ability_type": "trait",
+    "description": "Once per battle round, this fighter can make a free move action. If it does, allocate D3 damage points to this fighter."
+  },
+  {
+    "id": "mutation-rapid-regeneration",
+    "name": "Rapid Regeneration",
+    "category": "unique",
+    "ability_type": "trait",
+    "description": "Each time this fighter is activated, you can remove D3 damage points allocated to them."
+  },
+  {
+    "id": "mutation-daemonic-chitin",
+    "name": "Daemonic Chitin",
+    "category": "unique",
+    "ability_type": "trait",
+    "description": "Add 1 to this fighter's Armour characteristic."
   }
 ]

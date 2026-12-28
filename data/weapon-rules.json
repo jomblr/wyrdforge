@@ -33,6 +33,28 @@
     "cost": 25
   },
   {
+    "id": "pierce-1",
+    "name": "Pierce 1",
+    "description": "When making attack actions with this weapon for the purpose of the Mathhammer damage calculator, reduce the target's Armour by 1 (to a minimum of 0) before working out damage.",
+    "effect": {
+      "characteristic": "pierce",
+      "bonus": 1,
+      "conditional": false
+    },
+    "cost": 15
+  },
+  {
+    "id": "pierce-2",
+    "name": "Pierce 2",
+    "description": "When making attack actions with this weapon for the purpose of the Mathhammer damage calculator, reduce the target's Armour by 2 (to a minimum of 0) before working out damage.",
+    "effect": {
+      "characteristic": "pierce",
+      "bonus": 2,
+      "conditional": false
+    },
+    "cost": 25
+  },
+  {
     "id": "two-handed",
     "name": "Two Handed",
     "description": "This weapon counts as two hand weapons for the sake of equipment restrictions.",
@@ -73,5 +95,30 @@
     "description": "A fighter wielding this weapon cannot make the Counter [reaction]",
     "effect": null,
     "cost": 0
+  },
+  {
+    "id": "pierce-3",
+    "name": "Pierce 3",
+    "description": "When making attack actions with this weapon for the purpose of the Mathhammer damage calculator, reduce the target's Armour by 3 (to a minimum of 0) before working out damage.",
+    "effect": {
+      "characteristic": "pierce",
+      "bonus": 3,
+      "conditional": false
+    },
+    "cost": 35
+  },
+  {
+    "id": "brutal",
+    "name": "Brutal",
+    "description": "Melee attack actions made with this weapon ignore the Parry weapon rule.",
+    "effect": null,
+    "cost": 5
+  },
+  {
+    "id": "poisoned",
+    "name": "Poisoned",
+    "description": "When making an attack action with this weapon, if any damage is allocated to the target, they are poisoned. When a poisoned fighter is activated, roll a dice. On a 1, the fighter is no longer poisoned. On a 2+, allocate 2 damage points to that fighter.",
+    "effect": null,
+    "cost": 10
   }
 ]

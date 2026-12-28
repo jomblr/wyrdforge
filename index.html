@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WyrdForge</title>
+<title>WyrdForge 1.0.1</title>
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/lucide@0.577.0/dist/umd/lucide.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -14,7 +14,7 @@
 <!-- SIDEBAR -->
 <nav class="sidebar">
   <div class="sidebar-logo">
-    <span>WyrdForge</span>
+    <span>WyrdForge<span class="sidebar-version">v1.0.1</span></span>
     <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn" title="Toggle dark mode">
       <svg id="theme-icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       <svg id="theme-icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
@@ -25,9 +25,9 @@
   <a class="nav-item" onclick="showView('weapons')">Weapons</a>
   <a class="nav-item" onclick="showView('weapon-rules')">Weapon Rules</a>
   <a class="nav-item" onclick="showView('items')">Items</a>
-  <a class="nav-item" onclick="showView('abilities')">Abilities</a>
-  <a class="nav-item" onclick="showView('cost-profiles')">Cost Profiles</a>
-  <div class="sidebar-footer">
+  <a class="nav-item" onclick="showView('abilities')">Special Rules</a>
+  <a class="nav-item" onclick="showView('settings')">Settings</a>
+  <div class="sidebar-footer local-only">
     <div class="sidebar-footer-label">Data</div>
     <button class="sidebar-footer-btn" onclick="data_exportAll()">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -49,7 +49,7 @@
       <h1 class="main-title">Factions</h1>
       <div class="header-actions">
         <button class="btn btn-primary" onclick="factions_openPanel()">Add faction</button>
-        <button class="btn btn-outline" onclick="factions_export()">Export factions.json</button>
+        <button class="btn btn-outline local-only" onclick="factions_export()">Export factions.json</button>
       </div>
     </div>
     <div class="content">
@@ -57,9 +57,10 @@
         <table>
           <thead>
             <tr>
-              <th class="sortable" data-table="factions" data-sort="name" style="width:40%">Faction</th>
-              <th class="sortable" data-table="factions" data-sort="fighters" style="width:25%">Fighter Types</th>
-              <th class="sortable" data-table="factions" data-sort="weapons" style="width:25%">Weapons</th>
+              <th class="sortable" data-table="factions" data-sort="name" style="width:35%">Faction</th>
+              <th class="sortable" data-table="factions" data-sort="status" style="width:15%">Status</th>
+              <th class="sortable" data-table="factions" data-sort="fighters" style="width:20%">Fighter Types</th>
+              <th class="sortable" data-table="factions" data-sort="weapons" style="width:20%">Weapons</th>
               <th style="width:10%"></th>
             </tr>
           </thead>
@@ -74,11 +75,18 @@
     <div class="main-header">
       <h1 class="main-title">Fighters</h1>
       <div class="header-actions">
+        <div class="search-wrap" style="position:relative">
+          <input class="search-input" id="fighters-search" placeholder="Search fighters or keywords (comma-separated)…" autocomplete="off"
+            oninput="fighters_render();fighters_searchAutocomplete(this)"
+            onfocus="fighters_searchAutocomplete(this)"
+            onblur="document.getElementById('fighters-search-ac').style.display='none'">
+          <div class="autocomplete-list" id="fighters-search-ac" style="display:none"></div>
+        </div>
         <select class="filter-select" id="fighters-faction-filter" onchange="fighters_render()">
           <option value="">All Factions</option>
         </select>
         <button class="btn btn-primary" onclick="fighters_openPanel()">Add fighter</button>
-        <button class="btn btn-outline" onclick="fighters_export()">Export fighters.json</button>
+        <button class="btn btn-outline local-only" onclick="fighters_export()">Export fighters.json</button>
       </div>
     </div>
     <div class="content">
@@ -90,7 +98,7 @@
               <th class="sortable" data-table="fighters" data-sort="move" style="width:5%;text-align:center" data-tip="Move">Move</th>
               <th class="sortable" data-table="fighters" data-sort="fight" style="width:5%;text-align:center" data-tip="Fight">Fight</th>
               <th class="sortable" data-table="fighters" data-sort="shoot" style="width:5%;text-align:center" data-tip="Shoot">Shoot</th>
-              <th class="sortable" data-table="fighters" data-sort="defense" style="width:5%;text-align:center" data-tip="Defense">Defense</th>
+              <th class="sortable" data-table="fighters" data-sort="defense" style="width:5%;text-align:center" data-tip="Armour">Armour</th>
               <th class="sortable" data-table="fighters" data-sort="health" style="width:5%;text-align:center" data-tip="Health">Health</th>
               <th class="sortable" data-table="fighters" data-sort="bravery" style="width:6%;text-align:center" data-tip="Bravery">Bravery</th>
               <th class="sortable" data-table="fighters" data-sort="cost" style="width:7%;text-align:center">Cost</th>
@@ -109,38 +117,34 @@
     <div class="main-header">
       <h1 class="main-title">Weapons</h1>
       <div class="header-actions">
-        <!-- MATHHAMMER CONTROLS (hidden by default) -->
-        <div id="mh-controls" style="display:none;align-items:center;gap:8px">
-          <span style="font-size:11px;color:var(--text-muted);white-space:nowrap" id="mh-atk-label">Fight:</span>
+        <div id="mh-controls" style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:11px;color:var(--text-muted);white-space:nowrap" id="mh-atk-label" title="Attack Characteristic (Fight or Shoot)">AC:</span>
           <div class="stepper" style="height:34px">
             <button class="stepper-btn" onclick="mh_step('atk',-1)">−</button>
             <div class="stepper-val" id="mh-atk-val" style="min-width:32px">3</div>
             <button class="stepper-btn" onclick="mh_step('atk',1)">+</button>
           </div>
-          <span style="font-size:11px;color:var(--text-muted);white-space:nowrap">Def:</span>
+          <span style="font-size:11px;color:var(--text-muted);white-space:nowrap" title="Defense Characteristic (Armour)">DC:</span>
           <div class="stepper" style="height:34px">
             <button class="stepper-btn" onclick="mh_step('def',-1)">−</button>
             <div class="stepper-val" id="mh-def-val" style="min-width:32px">3</div>
             <button class="stepper-btn" onclick="mh_step('def',1)">+</button>
           </div>
-          <span style="font-size:11px;color:var(--text-muted);white-space:nowrap">+Atk</span>
-          <div class="stepper" style="height:34px">
-            <button class="stepper-btn" onclick="mh_step('bonus',-1)">−</button>
-            <div class="stepper-val" id="mh-bonus-val" style="min-width:32px">0</div>
-            <button class="stepper-btn" onclick="mh_step('bonus',1)">+</button>
-          </div>
+          <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-muted);white-space:nowrap;cursor:pointer">
+            <input type="checkbox" id="mh-dual" onchange="mh_toggleDual(this.checked)" style="width:auto;margin:0;cursor:pointer" />
+            Dual wield
+          </label>
         </div>
+        <input class="search-input" id="weapons-search" placeholder="Search weapons…" oninput="weapons_render()">
         <select class="filter-select" id="weapons-type-filter" onchange="weapons_render()">
           <option value="">All Weapons</option>
           <option value="melee">Melee</option>
           <option value="ranged">Ranged</option>
           <option value="natural">Natural</option>
+          <option value="mutated">Mutated</option>
         </select>
-        <button class="btn btn-primary" id="mh-toggle-btn" onclick="mh_toggle()" title="Toggle Mathhammer">
-          <i data-lucide="dice-5" style="width:13px;height:13px;vertical-align:middle;margin-right:5px;pointer-events:none"></i>Mathhammer
-        </button>
         <button class="btn btn-primary" onclick="weapons_openPanel()">Add weapon</button>
-        <button class="btn btn-outline" onclick="weapons_export()">Export weapons.json</button>
+        <button class="btn btn-outline local-only" onclick="weapons_export()">Export weapons.json</button>
       </div>
     </div>
     <div class="content">
@@ -149,13 +153,16 @@
           <thead>
             <tr id="weapons-thead-row">
               <th class="sortable" data-table="weapons" data-sort="name" style="width:28%">Weapon</th>
-              <th class="sortable" data-table="weapons" data-sort="type" style="width:8%">Type</th>
+              <th class="sortable" data-table="weapons" data-sort="type" style="width:6%">Type</th>
               <th class="sortable" data-table="weapons" data-sort="range" style="width:6%;text-align:center" data-tip="Range">Range</th>
               <th class="sortable" data-table="weapons" data-sort="attacks" style="width:6%;text-align:center" data-tip="Attacks">Attacks</th>
               <th class="sortable" data-table="weapons" data-sort="hit" style="width:8%;text-align:center" data-tip="Hit / Crit Damage">Damage</th>
-              <th class="sortable" data-table="weapons" data-sort="cost" style="width:8%;text-align:center" id="wth-cost">Cost</th>
-              <th style="width:26%" id="wth-rules">Weapon Rules</th>
-              <th style="width:10%"></th>
+              <th class="sortable" data-table="weapons" data-sort="mh-armor-0" style="width:6%;text-align:center;font-size:10px;color:var(--text)" data-tip="No Armour">0<i data-lucide="shield" style="width:10px;height:10px;vertical-align:middle;margin-left:3px;pointer-events:none"></i></th>
+              <th class="sortable" data-table="weapons" data-sort="mh-armor-1" style="width:6%;text-align:center;font-size:10px;color:var(--text)" data-tip="1 Armour">1<i data-lucide="shield" style="width:10px;height:10px;vertical-align:middle;margin-left:3px;pointer-events:none"></i></th>
+              <th class="sortable" data-table="weapons" data-sort="mh-armor-2" style="width:6%;text-align:center;font-size:10px;color:var(--text)" data-tip="2 Armour">2<i data-lucide="shield" style="width:10px;height:10px;vertical-align:middle;margin-left:3px;pointer-events:none"></i></th>
+              <th class="sortable" data-table="weapons" data-sort="mh-armor-3" style="width:6%;text-align:center;font-size:10px;color:var(--text)" data-tip="3 Armour">3<i data-lucide="shield" style="width:10px;height:10px;vertical-align:middle;margin-left:3px;pointer-events:none"></i></th>
+              <th class="sortable" data-table="weapons" data-sort="cost" style="width:8%;text-align:center">Cost</th>
+              <th style="width:7%"></th>
             </tr>
           </thead>
           <tbody id="weapons-tbody"></tbody>
@@ -169,8 +176,9 @@
     <div class="main-header">
       <h1 class="main-title">Weapon Rules</h1>
       <div class="header-actions">
+        <input class="search-input" id="wr-search" placeholder="Search weapon rules…" oninput="wr_render()">
         <button class="btn btn-primary" onclick="wr_openPanel()">Add weapon rule</button>
-        <button class="btn btn-outline" onclick="wr_export()">Export weapon-rules.json</button>
+        <button class="btn btn-outline local-only" onclick="wr_export()">Export weapon-rules.json</button>
       </div>
     </div>
     <div class="content">
@@ -196,8 +204,9 @@
     <div class="main-header">
       <h1 class="main-title">Items</h1>
       <div class="header-actions">
+        <input class="search-input" id="items-search" placeholder="Search items…" oninput="items_render()">
         <button class="btn btn-primary" onclick="items_openPanel()">Add item</button>
-        <button class="btn btn-outline" onclick="items_export()">Export items.json</button>
+        <button class="btn btn-outline local-only" onclick="items_export()">Export items.json</button>
       </div>
     </div>
     <div class="content">
@@ -222,8 +231,9 @@
   <!-- ABILITIES VIEW -->
   <div class="view" id="view-abilities">
     <div class="main-header">
-      <h1 class="main-title">Abilities</h1>
+      <h1 class="main-title">Special Rules</h1>
       <div class="header-actions">
+        <input class="search-input" id="abilities-search" placeholder="Search special rules…" oninput="abilities_render()">
         <select class="filter-select" id="abilities-category-filter" onchange="abilities_render()">
           <option value="">All Categories</option>
         </select>
@@ -234,9 +244,11 @@
           <option value="double">Double</option>
           <option value="triple">Triple</option>
           <option value="quad">Quad</option>
+          <option value="injury">Injury</option>
+          <option value="mutation">Mutation</option>
         </select>
-        <button class="btn btn-primary" onclick="abilities_openPanel()">Add ability</button>
-        <button class="btn btn-outline" onclick="abilities_export()">Export abilities.json</button>
+        <button class="btn btn-primary" onclick="abilities_openPanel()">Add special rule</button>
+        <button class="btn btn-outline local-only" onclick="abilities_export()">Export special rules (abilities.json)</button>
       </div>
     </div>
     <div class="content">
@@ -244,7 +256,7 @@
         <table>
           <thead>
             <tr>
-              <th class="sortable" data-table="abilities" data-sort="name" style="width:28%">Ability</th>
+              <th class="sortable" data-table="abilities" data-sort="name" style="width:28%">Special Rule</th>
               <th class="sortable" data-table="abilities" data-sort="category" style="width:14%">Category</th>
               <th style="width:51%">Description</th>
               <th style="width:7%"></th>
@@ -256,12 +268,12 @@
     </div>
   </div>
 
-  <!-- COST PROFILES VIEW -->
-  <div class="view" id="view-cost-profiles">
+  <!-- SETTINGS VIEW -->
+  <div class="view" id="view-settings">
     <div class="main-header">
-      <h1 class="main-title">Cost Profiles</h1>
+      <h1 class="main-title">Settings</h1>
       <div class="header-actions">
-        <button class="btn btn-outline" onclick="cp_export()">Export cost-profiles.json</button>
+        <button class="btn btn-outline local-only" onclick="cp_export()">Export cost-profiles.json</button>
       </div>
     </div>
     <div class="content" style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap">
@@ -290,8 +302,20 @@
         <div class="cp-row"><span class="cp-label">Bravery</span><input class="cp-input" type="number" id="cp-f-bravery" value="10" min="0" /></div>
         <div class="cp-divider"></div>
         <div style="display:flex;align-items:center;justify-content:space-between">
-          <button class="btn btn-primary" onclick="cp_save('fighter')">Save profile</button>
+          <button class="btn btn-primary local-only" onclick="cp_save('fighter')">Save profile</button>
           <span id="cp-f-saved" class="cp-saved"></span>
+        </div>
+      </div>
+
+      <!-- KEYWORD COSTS CARD -->
+      <div class="cp-card">
+        <div class="cp-card-title">Keyword Costs</div>
+        <div class="cp-card-hint">Added to a fighter's recruitment cost for each keyword it has. Use negative values for discounts.</div>
+        <div id="kc-rows"></div>
+        <div class="cp-divider"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <button class="btn btn-primary local-only" onclick="kc_save()">Save keyword costs</button>
+          <span id="cp-k-saved" class="cp-saved"></span>
         </div>
       </div>
 
@@ -321,8 +345,60 @@
         <div class="cp-row"><span class="cp-label">Crit damage</span><input class="cp-input" type="number" id="cp-w-crit" value="5" min="0" /></div>
         <div class="cp-divider"></div>
         <div style="display:flex;align-items:center;justify-content:space-between">
-          <button class="btn btn-primary" onclick="cp_save('weapon')">Save profile</button>
+          <button class="btn btn-primary local-only" onclick="cp_save('weapon')">Save profile</button>
           <span id="cp-w-saved" class="cp-saved"></span>
+        </div>
+      </div>
+
+      <!-- SETTINGS CARD -->
+      <div class="cp-card">
+        <div class="cp-card-title">Settings</div>
+        <div class="cp-card-hint">App-wide settings that affect how the Mathhammer and Damage Projection calculators work.</div>
+
+        <div class="cp-section-label">Hit Roll Table</div>
+        <div class="hit-table-options" id="hit-table-options">
+          <label class="hit-table-option">
+            <input type="radio" name="hit-table" value="v1" />
+            <div>
+              <div class="hit-table-option-title">Expanded Hit Table V1</div>
+              <ul class="hit-table-option-desc">
+                <li>Fight 2+ greater than Armour — Miss 1-2, Hit 3-4, Crit 5-6</li>
+                <li>Fight 1 greater than Armour — Miss 1-2, Hit 3-5, Crit 6</li>
+                <li>Fight == Armour — Miss 1-3, Hit 4-5, Crit 6</li>
+                <li>Fight 1 less than Armour — Miss 1-4, Hit 5, Crit 6</li>
+                <li>Fight 2+ less than Armour — Miss 1-4, Hit 5-6, No crit</li>
+              </ul>
+            </div>
+          </label>
+          <label class="hit-table-option">
+            <input type="radio" name="hit-table" value="v2" />
+            <div>
+              <div class="hit-table-option-title">Expanded Hit Table V2</div>
+              <ul class="hit-table-option-desc">
+                <li>Fight twice Armour (or more) — Miss 1-2, Hit 3-4, Crit 5-6</li>
+                <li>Fight greater than Armour — Miss 1-2, Hit 3-5, Crit 6</li>
+                <li>Fight == Armour — Miss 1-3, Hit 4-5, Crit 6</li>
+                <li>Fight less than Armour — Miss 1-4, Hit 5, Crit 6</li>
+                <li>Fight half of Armour (or less) — Miss 1-4, Hit 5-6, No crit</li>
+              </ul>
+            </div>
+          </label>
+          <label class="hit-table-option">
+            <input type="radio" name="hit-table" value="standard" />
+            <div>
+              <div class="hit-table-option-title">Standard Hit Table</div>
+              <ul class="hit-table-option-desc">
+                <li>Fight &gt; Armour — Miss 1-2, Hit 3-5, Crit 6</li>
+                <li>Fight == Armour — Miss 1-3, Hit 4-5, Crit 6</li>
+                <li>Fight &lt; Armour — Miss 1-4, Hit 5, Crit 6</li>
+              </ul>
+            </div>
+          </label>
+        </div>
+        <div class="cp-divider"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <button class="btn btn-primary local-only" onclick="settings_save()">Save profile</button>
+          <span id="cp-s-saved" class="cp-saved"></span>
         </div>
       </div>
 
@@ -352,30 +428,55 @@
       </div>
       <div class="field">
         <label>Faction ID</label>
-        <input type="text" id="f-id" placeholder="auto-generated from name" oninput="factions_scheduleSave()" />
+        <input type="text" id="f-id" placeholder="auto-generated from name" />
         <div class="field-hint">Generated from faction name. Edit at your own risk.</div>
       </div>
       <div class="field">
+        <label>Faction Keyword</label>
+        <input type="text" id="f-keyword" placeholder="defaults to the faction name" />
+        <div class="field-hint">Keyword the faction's fighters carry, if it differs from the name (e.g. Elf Rangers → RANGERS). Leave empty to use the name.</div>
+      </div>
+      <div class="field">
+        <label>Faction Status</label>
+        <select id="f-status">
+          <option value="core">Core</option>
+          <option value="playtest">Playtest</option>
+          <option value="homebrew">Homebrew</option>
+        </select>
+      </div>
+      <div class="field">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;font-size:12px;letter-spacing:normal;font-weight:400">
+          <input type="checkbox" id="f-exclude" style="width:auto;margin:0" />
+          Exclude
+        </label>
+        <div class="field-hint">Mark this faction as excluded.</div>
+      </div>
+      <div class="field">
         <label>Description</label>
-        <textarea id="f-desc" rows="4" placeholder="A brief description..." oninput="factions_scheduleSave()"></textarea>
+        <textarea id="f-desc" rows="4" placeholder="A brief description..."></textarea>
       </div>
       <div class="field">
         <label>Warband Size</label>
         <input type="number" id="f-warband-size" placeholder="e.g. 10" min="1" step="1"
-          oninput="factions_scheduleSave()"
           style="width:100%;font-family:var(--font-mono);font-size:12px;padding:8px 10px;border:1px solid var(--border);background:var(--bg);color:var(--text);outline:none;" />
         <div class="field-hint">Maximum number of fighters allowed in this faction's warband.</div>
       </div>
       <div class="field">
         <label>Special Rules (Markdown)</label>
-        <textarea id="f-rules" rows="8" placeholder="## Special Rules&#10;&#10;**Rule** — Description..." oninput="factions_scheduleSave()"></textarea>
+        <textarea id="f-rules" rows="8" placeholder="## Special Rules&#10;&#10;**Rule** — Description..."></textarea>
         <div class="field-hint">Supports markdown formatting.</div>
       </div>
       <div class="field">
-        <label>Faction Abilities</label>
+        <label style="display:flex;justify-content:space-between;align-items:center">
+          Faction Abilities
+          <button class="icon-btn" onclick="factions_newAbility()" title="Create new special rule for this faction"
+            style="text-transform:none;letter-spacing:normal;font-weight:400;font-size:10px;gap:3px;padding:0 2px;color:var(--accent);display:flex;align-items:center">
+            <i data-lucide="plus" style="width:11px;height:11px"></i> New Ability
+          </button>
+        </label>
         <div class="tag-input-wrap" id="f-ability-wrap" onclick="focusTagInput('f-ability-input')">
           <div style="position:relative;display:contents">
-            <input class="tag-input" id="f-ability-input" placeholder="Type to search abilities..."
+            <input class="tag-input" id="f-ability-input" placeholder="Type to search special rules..."
               oninput="factions_abilityAutocomplete(this)"
               onkeydown="factions_abilityKeydown(event)"
               onfocus="factions_abilityAutocomplete(this)"
@@ -383,7 +484,7 @@
             <div class="autocomplete-list" id="f-ability-ac" style="display:none"></div>
           </div>
         </div>
-        <div class="field-hint" id="f-ability-hint">Abilities whose category matches this faction. Add abilities on the Abilities page.</div>
+        <div class="field-hint" id="f-ability-hint">Special rules whose category matches this faction.</div>
       </div>
     </div>
     <div class="tab-content" id="ftab-fig">
@@ -393,7 +494,11 @@
       <div id="ftab-weap-list"></div>
     </div>
   </div>
-  <div class="save-indicator" id="f-save-ind"></div>
+  <div class="panel-footer">
+    <button class="btn btn-outline" onclick="factions_save()">Save</button>
+    <button class="btn btn-primary" onclick="factions_save();closeAllPanels()">Save &amp; Close</button>
+    <span class="save-indicator" id="f-save-ind"></span>
+  </div>
 </div>
 
 <!-- FIGHTER PANEL -->
@@ -408,7 +513,7 @@
   <div class="panel-tabs">
     <button class="tab active" id="fitab-btn-characteristics">Characteristics</button>
     <button class="tab" id="fitab-btn-keywords">Keywords</button>
-    <button class="tab" id="fitab-btn-abilities">Abilities</button>
+    <button class="tab" id="fitab-btn-abilities">Special Rules</button>
   </div>
 
   <div class="panel-body" style="padding-bottom:0">
@@ -420,105 +525,148 @@
         <input type="text" id="fi-name" placeholder="e.g. Warrior Priest" oninput="fighters_onNameInput(this.value)" />
       </div>
       <div class="field">
+        <label>Fighter Type</label>
+        <select id="fi-fighter-type" onchange="fighters_onFighterTypeChange()">
+          <option value="regular">Regular</option>
+          <option value="hired-sword">Hired Sword</option>
+        </select>
+      </div>
+      <div class="field">
         <label>Fighter ID</label>
-        <input type="text" id="fi-id" placeholder="auto-generated from name" oninput="fighters_scheduleSave()" />
+        <input type="text" id="fi-id" placeholder="auto-generated from name" oninput="fi_idTouched=true" />
         <div class="field-hint">Generated from fighter name. Edit at your own risk.</div>
       </div>
       <div class="field">
         <label>Description</label>
-        <textarea id="fi-desc" rows="3" placeholder="A brief description of this fighter..." oninput="fighters_scheduleSave()"></textarea>
+        <textarea id="fi-desc" rows="3" placeholder="A brief description of this fighter..."></textarea>
       </div>
 
       <div class="field">
-        <label>Natural weapon</label>
-        <select id="fi-natural-weapon" onchange="fighters_scheduleSave()">
-          <option value="">— None —</option>
-        </select>
-        <div class="field-hint">Optional: pick a weapon of type <strong>Natural</strong> from the Weapons list as this fighter type’s natural attack.</div>
+        <label>Default Equipment</label>
+        <div class="tag-input-wrap" id="default-equip-wrap" onclick="focusTagInput('default-equip-input')">
+          <div style="position:relative;display:contents">
+            <input class="tag-input" id="default-equip-input" placeholder="Type to search weapons &amp; items..."
+              oninput="fighters_defaultEquipAutocomplete(this)"
+              onkeydown="fighters_defaultEquipKeydown(event)"
+              onfocus="fighters_defaultEquipAutocomplete(this)"
+              onblur="setTimeout(()=>fighters_hideDefaultEquipAc(),150)" />
+            <div class="autocomplete-list" id="default-equip-ac" style="display:none"></div>
+          </div>
+        </div>
+        <div class="field-hint">Weapons and items this fighter type carries by default.</div>
       </div>
 
       <div class="stats-grid">
         <div class="stat-group">
           <label>Move (inches)</label>
           <div class="stepper">
-            <button class="stepper-btn" onclick="stepStat(‘move’,-1)">−</button>
+            <button class="stepper-btn" onclick="stepStat('move',-1)">−</button>
             <div class="stepper-val" id="stat-move">5"</div>
-            <button class="stepper-btn" onclick="stepStat(‘move’,1)">+</button>
+            <button class="stepper-btn" onclick="stepStat('move',1)">+</button>
           </div>
         </div>
         <div class="stat-group">
           <label>Fight</label>
           <div class="stepper">
-            <button class="stepper-btn" onclick="stepStat(‘fight’,-1)">−</button>
+            <button class="stepper-btn" onclick="stepStat('fight',-1)">−</button>
             <div class="stepper-val" id="stat-fight">3</div>
-            <button class="stepper-btn" onclick="stepStat(‘fight’,1)">+</button>
+            <button class="stepper-btn" onclick="stepStat('fight',1)">+</button>
           </div>
         </div>
         <div class="stat-group">
           <label>Shoot</label>
           <div class="stepper">
-            <button class="stepper-btn" onclick="stepStat(‘shoot’,-1)">−</button>
+            <button class="stepper-btn" onclick="stepStat('shoot',-1)">−</button>
             <div class="stepper-val" id="stat-shoot">3</div>
-            <button class="stepper-btn" onclick="stepStat(‘shoot’,1)">+</button>
+            <button class="stepper-btn" onclick="stepStat('shoot',1)">+</button>
           </div>
         </div>
         <div class="stat-group">
-          <label>Defense</label>
+          <label>Armour</label>
           <div class="stepper">
-            <button class="stepper-btn" onclick="stepStat(‘defense’,-1)">−</button>
+            <button class="stepper-btn" onclick="stepStat('defense',-1)">−</button>
             <div class="stepper-val" id="stat-defense">3</div>
-            <button class="stepper-btn" onclick="stepStat(‘defense’,1)">+</button>
+            <button class="stepper-btn" onclick="stepStat('defense',1)">+</button>
           </div>
         </div>
         <div class="stat-group">
           <label>Health</label>
           <div class="stepper">
-            <button class="stepper-btn" onclick="stepStat(‘health’,-1)">−</button>
+            <button class="stepper-btn" onclick="stepStat('health',-1)">−</button>
             <div class="stepper-val" id="stat-health">10</div>
-            <button class="stepper-btn" onclick="stepStat(‘health’,1)">+</button>
+            <button class="stepper-btn" onclick="stepStat('health',1)">+</button>
           </div>
         </div>
         <div class="stat-group">
           <label>Bravery</label>
           <div class="stepper">
-            <button class="stepper-btn" onclick="stepStat(‘bravery’,-1)">−</button>
+            <button class="stepper-btn" onclick="stepStat('bravery',-1)">−</button>
             <div class="stepper-val" id="stat-bravery">5+</div>
-            <button class="stepper-btn" onclick="stepStat(‘bravery’,1)">+</button>
+            <button class="stepper-btn" onclick="stepStat('bravery',1)">+</button>
           </div>
         </div>
       </div>
 
-      <div class="field power-level-wrap">
-        <label>Power Level Adjustment</label>
-        <div class="power-level-labels">
-          <span>Weaker</span>
-          <span class="power-level-badge" id="pl-badge">+0</span>
-          <span>Stronger</span>
+      <div id="fi-regular-fields">
+        <div class="field power-level-wrap">
+          <label>Power Level Adjustment</label>
+          <div class="power-level-labels">
+            <span>Weaker</span>
+            <span class="power-level-badge" id="pl-badge">+0</span>
+            <span>Stronger</span>
+          </div>
+          <input type="range" id="fi-power" min="-30" max="50" step="5" value="0" oninput="fighters_onPowerChange(this.value)" />
         </div>
-        <input type="range" id="fi-power" min="-30" max="30" step="5" value="0" oninput="fighters_onPowerChange(this.value)" />
-      </div>
 
-      <div class="field">
-        <label>Roster Limit</label>
-        <div style="display:flex;align-items:center;gap:10px">
-          <select id="fi-limit-type" onchange="fighters_onLimitTypeChange()" style="width:140px">
-            <option value="unlimited">Unlimited</option>
-            <option value="limited">Maximum</option>
-          </select>
-          <div id="fi-limit-num-wrap" style="display:none;align-items:center;gap:6px">
-            <div class="stepper">
-              <button class="stepper-btn" onclick="fighters_stepLimit(-1)">−</button>
-              <div class="stepper-val" id="fi-limit-val" style="min-width:36px">1</div>
-              <button class="stepper-btn" onclick="fighters_stepLimit(1)">+</button>
+        <div class="field">
+          <label>Roster Limit</label>
+          <div style="display:flex;align-items:center;gap:10px">
+            <select id="fi-limit-type" onchange="fighters_onLimitTypeChange()" style="width:140px">
+              <option value="unlimited">Unlimited</option>
+              <option value="limited">Maximum</option>
+            </select>
+            <div id="fi-limit-num-wrap" style="display:none;align-items:center;gap:6px">
+              <div class="stepper">
+                <button class="stepper-btn" onclick="fighters_stepLimit(-1)">−</button>
+                <div class="stepper-val" id="fi-limit-val" style="min-width:36px">1</div>
+                <button class="stepper-btn" onclick="fighters_stepLimit(1)">+</button>
+              </div>
             </div>
           </div>
+          <div class="field-hint">Maximum number of this fighter type allowed in a roster.</div>
         </div>
-        <div class="field-hint">Maximum number of this fighter type allowed in a roster.</div>
+
+        <div class="cost-inline">
+          <div class="cost-inline-total" id="cost-total-label">Recruitment Cost: 40gc</div>
+          <div id="cost-breakdown"></div>
+        </div>
       </div>
 
-      <div class="cost-inline">
-        <div class="cost-inline-total" id="cost-total-label">Recruitment Cost: 40gc</div>
-        <div id="cost-breakdown"></div>
+      <div id="fi-hired-cost-wrap" style="display:none">
+        <div class="field">
+          <label>Recruitment Cost</label>
+          <input type="number" id="fi-hired-cost" min="0" step="1" value="0"
+            style="width:100%;font-family:var(--font-mono);font-size:12px;padding:8px 10px;border:1px solid var(--border);background:var(--bg);color:var(--text);outline:none;"
+            oninput="fighters_onHiredCostChange(this.value)" />
+          <div class="field-hint">Custom recruitment cost for this hired sword.</div>
+        </div>
+      </div>
+
+      <div id="fi-recruitable-wrap" style="display:none">
+        <div class="field">
+          <label>Recruitable By</label>
+          <div class="tag-input-wrap" id="recruitable-wrap" onclick="focusTagInput('recruitable-input')">
+            <div style="position:relative;display:contents">
+              <input class="tag-input" id="recruitable-input" placeholder="Type to search warbands..."
+                oninput="fighters_recruitableAutocomplete(this)"
+                onkeydown="fighters_recruitableKeydown(event)"
+                onfocus="fighters_recruitableAutocomplete(this)"
+                onblur="setTimeout(()=>document.getElementById('recruitable-ac').style.display='none',150)" />
+              <div class="autocomplete-list" id="recruitable-ac" style="display:none"></div>
+            </div>
+          </div>
+          <div class="field-hint">Warbands that can recruit this hired sword. Leave empty for all.</div>
+        </div>
       </div>
     </div>
 
@@ -526,7 +674,7 @@
     <div class="tab-content" id="fitab-keywords">
       <div class="field">
         <label>Race</label>
-        <div class="tag-input-wrap" id="race-wrap" onclick="focusTagInput(‘race-input’)">
+        <div class="tag-input-wrap" id="race-wrap" onclick="focusTagInput('race-input')">
           <div style="position:relative;display:contents">
             <input class="tag-input" id="race-input" placeholder="Type &amp; press Enter..." />
             <div class="autocomplete-list" id="race-ac" style="display:none"></div>
@@ -543,7 +691,7 @@
 
       <div class="field">
         <label>Keywords</label>
-        <div class="tag-input-wrap" id="kw-wrap" onclick="focusTagInput(‘kw-input’)">
+        <div class="tag-input-wrap" id="kw-wrap" onclick="focusTagInput('kw-input')">
           <div style="position:relative;display:contents">
             <input class="tag-input" id="kw-input" placeholder="HERO, LEADER, WIZARD..." />
             <div class="autocomplete-list" id="kw-ac" style="display:none"></div>
@@ -555,16 +703,16 @@
     <!-- TAB: Abilities -->
     <div class="tab-content" id="fitab-abilities">
       <div class="field">
-        <label>Ability preamble</label>
-        <textarea id="fi-abilities" rows="4" placeholder="### [Trait] Steadfast&#10;This fighter may re-roll..." oninput="fighters_scheduleSave()"></textarea>
+        <label>Special rule preamble</label>
+        <textarea id="fi-abilities" rows="4" placeholder="### [Trait] Steadfast&#10;This fighter may re-roll..."></textarea>
         <div class="field-hint">Supports markdown formatting.</div>
       </div>
 
       <div class="field">
-        <label>Abilities</label>
-        <div class="tag-input-wrap" id="ability-wrap" onclick="focusTagInput(‘ability-input’)">
+        <label>Special Rules</label>
+        <div class="tag-input-wrap" id="ability-wrap" onclick="focusTagInput('ability-input')">
           <div style="position:relative;display:contents">
-            <input class="tag-input" id="ability-input" placeholder="Type to search abilities..."
+            <input class="tag-input" id="ability-input" placeholder="Type to search special rules..."
               oninput="fighters_abilityAutocomplete(this)"
               onkeydown="fighters_abilityKeydown(event)"
               onfocus="fighters_abilityAutocomplete(this)"
@@ -572,13 +720,38 @@
             <div class="autocomplete-list" id="ability-ac" style="display:none"></div>
           </div>
         </div>
-        <div class="field-hint" id="fi-faction-abilities-hint">Select a faction above to list abilities whose category matches that faction.</div>
+        <div class="field-hint" id="fi-faction-abilities-hint">Select a faction above to list special rules whose category matches that faction.</div>
+      </div>
+
+      <div class="field">
+        <label>Optional special rule preamble</label>
+        <textarea id="fi-opt-abilities" rows="3" placeholder="When recruiting this fighter, select one of the following special rules."></textarea>
+        <div class="field-hint">Supports markdown formatting.</div>
+      </div>
+
+      <div class="field">
+        <label>Optional special rules</label>
+        <div class="tag-input-wrap" id="opt-ability-wrap" onclick="focusTagInput('opt-ability-input')">
+          <div style="position:relative;display:contents">
+            <input class="tag-input" id="opt-ability-input" placeholder="Type to search special rules..."
+              oninput="fighters_abilityAutocomplete(this,'optional')"
+              onkeydown="fighters_abilityKeydown(event,'optional')"
+              onfocus="fighters_abilityAutocomplete(this,'optional')"
+              onblur="setTimeout(()=>fighters_hideAbilityAc('optional'),150)" />
+            <div class="autocomplete-list" id="opt-ability-ac" style="display:none"></div>
+          </div>
+        </div>
+        <div class="field-hint">Special rules the player chooses from in the warband builder, e.g. a wizard's spells.</div>
       </div>
     </div>
 
   </div>
 
-  <div class="save-indicator" id="fi-save-ind"></div>
+  <div class="panel-footer">
+    <button class="btn btn-outline" onclick="fighters_save()">Save</button>
+    <button class="btn btn-primary" onclick="fighters_save();closeAllPanels()">Save &amp; Close</button>
+    <span class="save-indicator" id="fi-save-ind"></span>
+  </div>
 </div>
 
 <!-- WEAPON PANEL -->
@@ -590,14 +763,19 @@
     </div>
     <button class="close-btn" onclick="closeAllPanels()">✕</button>
   </div>
+  <div class="panel-tabs">
+    <button class="tab active" id="wtab-btn-characteristics">Characteristics</button>
+    <button class="tab" id="wtab-btn-damage">Damage Projection</button>
+  </div>
   <div class="panel-body">
+    <div class="tab-content active" id="wtab-characteristics">
       <div class="field">
         <label>Weapon Name</label>
         <input type="text" id="w-name" placeholder="e.g. Blessed Warhammer" oninput="weapons_onNameInput(this.value)" />
       </div>
       <div class="field">
         <label>Weapon ID</label>
-        <input type="text" id="w-id" placeholder="auto-generated from name" oninput="weapons_scheduleSave()" />
+        <input type="text" id="w-id" placeholder="auto-generated from name" />
         <div class="field-hint">Generated from weapon name. Edit at your own risk.</div>
       </div>
       <div class="field">
@@ -606,17 +784,33 @@
           <option value="melee">Melee</option>
           <option value="ranged">Ranged</option>
           <option value="natural">Natural</option>
+          <option value="mutated">Mutated</option>
         </select>
+      </div>
+      <div class="field">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;font-size:12px;letter-spacing:normal;font-weight:400">
+          <input type="checkbox" id="w-exclusive" style="width:auto;margin:0" />
+          Exclusive
+        </label>
+        <div class="field-hint">Mark this weapon as exclusive.</div>
       </div>
 
       <div class="stats-grid">
         <div class="stat-group">
-          <label>Range <span id="w-range-unit" style="text-transform:none;font-size:10px">(inches)</span></label>
+          <label><span id="w-range-label">Range</span> <span id="w-range-unit" style="text-transform:none;font-size:10px">(inches)</span></label>
           <div class="stepper">
             <button class="stepper-btn" onclick="stepWeaponStat('range',-1)">−</button>
             <div class="stepper-val" id="wstat-range">1"</div>
             <button class="stepper-btn" onclick="stepWeaponStat('range',1)">+</button>
           </div>
+        </div>
+        <div class="stat-group" id="wstat-min-range-group" style="display:none">
+          <label>Min Range <span style="text-transform:none;font-size:10px">(inches)</span></label>
+          <select id="wstat-min-range" onchange="w_stats.min_range=parseInt(this.value)" style="font-family:var(--font-mono);font-size:12px;padding:6px 8px;border:1px solid var(--border);background:var(--bg);color:var(--text);outline:none;width:100%">
+            <option value="0">None</option>
+            <option value="1">1"</option>
+            <option value="3">3"</option>
+          </select>
         </div>
         <div class="stat-group">
           <label>Attacks</label>
@@ -654,6 +848,59 @@
 
       <!-- applied rules list -->
       <div id="w-rules-applied" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+
+      <div class="field power-level-wrap" style="margin-top:18px">
+        <label>Power Level Adjustment</label>
+        <div class="power-level-labels">
+          <span>Weaker</span>
+          <span class="power-level-badge" id="w-pl-badge">+0</span>
+          <span>Stronger</span>
+        </div>
+        <input type="range" id="w-power" min="-30" max="30" step="5" value="0" oninput="weapons_onPowerChange(this.value)" />
+      </div>
+    </div>
+
+    <!-- TAB: Damage Projection -->
+    <div class="tab-content" id="wtab-damage">
+      <div class="stats-grid">
+        <div class="stat-group">
+          <label id="wd-atk-label" title="Attack Characteristic (Fight or Shoot)">Attacker's AC</label>
+          <div class="stepper">
+            <button class="stepper-btn" onclick="wd_step('atk',-1)">−</button>
+            <div class="stepper-val" id="wd-atk-val">3</div>
+            <button class="stepper-btn" onclick="wd_step('atk',1)">+</button>
+          </div>
+        </div>
+        <div class="stat-group">
+          <label title="Defense Characteristic (Armour)">Defender's DC</label>
+          <div class="stepper">
+            <button class="stepper-btn" onclick="wd_step('def',-1)">−</button>
+            <div class="stepper-val" id="wd-def-val">3</div>
+            <button class="stepper-btn" onclick="wd_step('def',1)">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field" style="display:flex;align-items:center;gap:10px">
+        <input type="checkbox" id="wd-dual" onchange="wd_toggleDual(this.checked)"
+          style="width:16px;height:16px;accent-color:var(--text);cursor:pointer;flex-shrink:0" />
+        <label for="wd-dual" style="text-transform:none;font-size:12px;color:var(--text);cursor:pointer;margin:0">
+          Dual Wield (+1 Attack)
+        </label>
+      </div>
+
+      <button class="btn btn-outline" style="width:100%;margin-bottom:18px" onclick="wd_roll()">Roll 1000 Attacks</button>
+
+      <div class="wd-armor-toggle" id="wd-armor-toggle">
+        <div class="wd-armor-indicator" id="wd-armor-indicator"></div>
+        <button class="wd-armor-btn active" data-armor="0" onclick="wd_setArmor(0)">0</button>
+        <button class="wd-armor-btn" data-armor="1" onclick="wd_setArmor(1)">1</button>
+        <button class="wd-armor-btn" data-armor="2" onclick="wd_setArmor(2)">2</button>
+        <button class="wd-armor-btn" data-armor="3" onclick="wd_setArmor(3)">3</button>
+      </div>
+
+      <div id="wd-results"></div>
+    </div>
   </div>
 
   <!-- STICKY COST FOOTER -->
@@ -665,7 +912,11 @@
     <div class="cost-breakdown" id="w-cost-breakdown"></div>
   </div>
 
-  <div class="save-indicator" id="w-save-ind"></div>
+  <div class="panel-footer">
+    <button class="btn btn-outline" onclick="weapons_save()">Save</button>
+    <button class="btn btn-primary" onclick="weapons_save();closeAllPanels()">Save &amp; Close</button>
+    <span class="save-indicator" id="w-save-ind"></span>
+  </div>
 </div>
 
 <!-- WEAPON RULES PANEL -->
@@ -684,21 +935,22 @@
     </div>
     <div class="field">
       <label>Weapon Rule ID</label>
-      <input type="text" id="wr-id" placeholder="auto-generated from name" oninput="wr_scheduleSave()" />
+      <input type="text" id="wr-id" placeholder="auto-generated from name" />
       <div class="field-hint">Generated from rule name. Edit at your own risk.</div>
     </div>
     <div class="field">
       <label>Description</label>
-      <textarea id="wr-desc" rows="5" placeholder="When this fighter is the target of a melee attack..." oninput="wr_scheduleSave()"></textarea>
+      <textarea id="wr-desc" rows="5" placeholder="When this fighter is the target of a melee attack..."></textarea>
     </div>
 
     <div class="field">
       <label>Characteristic Bonus (Optional)</label>
       <div style="display:flex;gap:8px;align-items:center">
-        <select id="wr-char" style="flex:1" onchange="wr_scheduleSave()">
+        <select id="wr-char" style="flex:1">
           <option value="">None</option>
           <option value="fight_shoot">Fight &amp; Shoot</option>
           <option value="defense">Defense</option>
+          <option value="pierce">Armour Pierce</option>
         </select>
         <div class="stepper">
           <button class="stepper-btn" onclick="wr_stepBonus(-1)">−</button>
@@ -709,7 +961,7 @@
     </div>
 
     <div class="field" style="display:flex;align-items:center;gap:10px">
-      <input type="checkbox" id="wr-conditional" onchange="wr_scheduleSave()"
+      <input type="checkbox" id="wr-conditional"
         style="width:16px;height:16px;accent-color:var(--text);cursor:pointer;flex-shrink:0" />
       <label for="wr-conditional" style="text-transform:none;font-size:12px;color:var(--text);cursor:pointer;margin:0">
         Conditional
@@ -727,7 +979,11 @@
         oninput="wr_onCostChange(this.value)" />
     </div>
   </div>
-  <div class="save-indicator" id="wr-save-ind"></div>
+  <div class="panel-footer">
+    <button class="btn btn-outline" onclick="wr_save()">Save</button>
+    <button class="btn btn-primary" onclick="wr_save();closeAllPanels()">Save &amp; Close</button>
+    <span class="save-indicator" id="wr-save-ind"></span>
+  </div>
 </div>
 
 <!-- ITEMS PANEL -->
@@ -746,25 +1002,32 @@
     </div>
     <div class="field">
       <label>Item ID</label>
-      <input type="text" id="it-id" placeholder="auto-generated from name" oninput="items_scheduleSave()" />
+      <input type="text" id="it-id" placeholder="auto-generated from name" />
       <div class="field-hint">Generated from item name. Edit at your own risk.</div>
     </div>
     <div class="field">
       <label>Type</label>
-      <select id="it-type" onchange="items_scheduleSave()">
+      <select id="it-type">
         <option value="armour">Armour</option>
         <option value="miscellaneous">Miscellaneous</option>
         <option value="single-use">Single-Use</option>
       </select>
     </div>
     <div class="field">
+      <label>Faction</label>
+      <select id="it-faction">
+        <option value="">Universal</option>
+      </select>
+      <div class="field-hint">A unique item only appears in that faction's Equipment tab.</div>
+    </div>
+    <div class="field">
       <label>Description</label>
-      <textarea id="it-desc" rows="5" placeholder="What does this item do..." oninput="items_scheduleSave()"></textarea>
+      <textarea id="it-desc" rows="5" placeholder="What does this item do..."></textarea>
     </div>
     <div class="field">
       <label>Characteristic Bonus (Optional)</label>
       <div style="display:flex;gap:8px;align-items:center">
-        <select id="it-char" style="flex:1" onchange="items_scheduleSave()">
+        <select id="it-char" style="flex:1">
           <option value="">None</option>
           <option value="fight_shoot">Fight &amp; Shoot</option>
           <option value="defense">Defense</option>
@@ -779,18 +1042,22 @@
     </div>
     <div class="field">
       <label>Cost (gc)</label>
-      <input type="number" id="it-cost" placeholder="0" min="0" step="1" oninput="items_scheduleSave()"
+      <input type="number" id="it-cost" placeholder="0" min="0" step="1"
         style="width:100%;font-family:var(--font-mono);font-size:12px;padding:8px 10px;border:1px solid var(--border);background:var(--bg);color:var(--text);outline:none;" />
     </div>
     <div class="field" style="display:flex;align-items:center;gap:10px">
-      <input type="checkbox" id="it-rare" onchange="items_scheduleSave()"
+      <input type="checkbox" id="it-rare"
         style="width:16px;height:16px;accent-color:var(--text);cursor:pointer;flex-shrink:0" />
       <label for="it-rare" style="text-transform:none;font-size:12px;color:var(--text);cursor:pointer;margin:0">
         Rare item
       </label>
     </div>
   </div>
-  <div class="save-indicator" id="it-save-ind"></div>
+  <div class="panel-footer">
+    <button class="btn btn-outline" onclick="items_save()">Save</button>
+    <button class="btn btn-primary" onclick="items_save();closeAllPanels()">Save &amp; Close</button>
+    <span class="save-indicator" id="it-save-ind"></span>
+  </div>
 </div>
 
 <!-- ABILITIES PANEL -->
@@ -804,35 +1071,72 @@
   </div>
   <div class="panel-body">
     <div class="field">
-      <label>Ability Name</label>
+      <label>Special Rule Name</label>
       <input type="text" id="ab-name" placeholder="e.g. Steady Aim" oninput="abilities_onNameInput(this.value)" />
     </div>
     <div class="field">
-      <label>Ability ID</label>
-      <input type="text" id="ab-id" placeholder="auto-generated from name" oninput="abilities_scheduleSave()" />
-      <div class="field-hint">Generated from ability name. Edit at your own risk.</div>
+      <label>Special Rule ID</label>
+      <input type="text" id="ab-id" placeholder="auto-generated from name" />
+      <div class="field-hint">Generated from special rule name. Edit at your own risk.</div>
     </div>
     <div class="field">
-      <label>Ability Category</label>
-      <select id="ab-category" onchange="abilities_scheduleSave()"></select>
-      <div class="field-hint">Unique, a specialization stat, or a specific faction. Factions list updates when you add or edit factions.</div>
+      <label>Special Rule Category</label>
+      <select id="ab-category"></select>
+      <div class="field-hint">Universal (Common or Injuries), a talent group, or a specific faction. Factions list updates when you add or edit factions.</div>
     </div>
     <div class="field">
-      <label>Ability Type</label>
-      <select id="ab-ability-type" onchange="abilities_scheduleSave()">
+      <label>Special Rule Type</label>
+      <select id="ab-ability-type" onchange="abilities_toggleMagical()">
         <option value="trait">Trait</option>
         <option value="reaction">Reaction</option>
         <option value="double">Double</option>
         <option value="triple">Triple</option>
         <option value="quad">Quad</option>
+        <option value="injury">Injury</option>
+        <option value="mutation">Mutation</option>
       </select>
     </div>
+    <div class="field" style="display:flex;align-items:center;gap:10px">
+      <input type="checkbox" id="ab-faction-rule"
+        style="width:16px;height:16px;accent-color:var(--text);cursor:pointer;flex-shrink:0" />
+      <label for="ab-faction-rule" style="text-transform:none;font-size:12px;color:var(--text);cursor:pointer;margin:0">
+        Faction special rule
+      </label>
+    </div>
+    <div class="field" id="ab-magical-field" style="display:flex;align-items:center;gap:10px">
+      <input type="checkbox" id="ab-magical"
+        style="width:16px;height:16px;accent-color:var(--text);cursor:pointer;flex-shrink:0" />
+      <label for="ab-magical" style="text-transform:none;font-size:12px;color:var(--text);cursor:pointer;margin:0">
+        Magical ability
+      </label>
+    </div>
     <div class="field">
-      <label>Ability Description</label>
-      <textarea id="ab-desc" rows="8" placeholder="Full rules text for this ability..." oninput="abilities_scheduleSave()"></textarea>
+      <div style="display:flex;align-items:center;gap:10px">
+        <input type="checkbox" id="ab-randomizer-on" onchange="abilities_toggleRandomizer()"
+          style="width:16px;height:16px;accent-color:var(--text);cursor:pointer;flex-shrink:0" />
+        <label for="ab-randomizer-on" style="text-transform:none;font-size:12px;color:var(--text);cursor:pointer;margin:0">
+          Randomizer
+        </label>
+      </div>
+      <input type="text" id="ab-randomizer" placeholder="e.g. 11 or 13-16" style="margin-top:6px;display:none" />
+      <div class="field-hint">Roll result for this special rule on a random table. Used as a reference in the warband builder.</div>
+    </div>
+    <div class="field">
+      <label>Special Rule Description</label>
+      <textarea id="ab-desc" rows="8" placeholder="Full rules text for this special rule..."></textarea>
+    </div>
+    <div class="field">
+      <label>Modifiers (Optional)</label>
+      <div id="ab-modifiers" style="display:flex;flex-direction:column;gap:6px"></div>
+      <button class="btn btn-outline" style="margin-top:6px" onclick="abilities_addModifier()">+ Add modifier</button>
+      <div class="field-hint">Permanent, unconditional changes only: a characteristic change, a keyword, or an item the fighter gains. Leave empty for conditional or temporary rules.</div>
     </div>
   </div>
-  <div class="save-indicator" id="ab-save-ind"></div>
+  <div class="panel-footer">
+    <button class="btn btn-outline" onclick="abilities_save()">Save</button>
+    <button class="btn btn-primary" onclick="abilities_save();closeAllPanels()">Save &amp; Close</button>
+    <span class="save-indicator" id="ab-save-ind"></span>
+  </div>
 </div>
 
 <script src="wyrdforge.js"></script>
